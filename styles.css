@@ -1,0 +1,377 @@
+/* ============================================================
+   初燃 · 界面与可视化（P0 演示屏）
+   固定 1920×1080，不使用 rem / 媒体查询，保证投影一模一样
+   ============================================================ */
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+  background: #F7F8FA;
+  font-family: "Source Han Sans SC", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: #1F2328;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- 状态色板 ----------
+   取值遵循 docs/contracts.md 第 2 节。
+   红色只用于「撤离」；确认级用深橙，避免和撤离抢注意力。 */
+.app[data-state="NORMAL"]  { --c: #6B7280; --panel: #F1EFE8; --panel-ink: #2C2C2A; --panel-dim: #5F5E5A; }
+.app[data-state="WARNING"] { --c: #D97706; --panel: #FAEEDA; --panel-ink: #7C4A03; --panel-dim: #915C05; }
+.app[data-state="CONFIRM"] { --c: #C2410C; --panel: #FED7AA; --panel-ink: #7C2D12; --panel-dim: #9A3412; }
+.app[data-state="EVAC"]    { --c: #DC2626; --panel: #DC2626; --panel-ink: #FFFFFF; --panel-dim: #FEE2E2; }
+.app[data-state="FAULT"]   { --c: #374151; --panel: #E5E7EB; --panel-ink: #374151; --panel-dim: #6B7280; }
+
+.app {
+  width: 1920px;
+  height: 1080px;
+  display: grid;
+  grid-template-rows: 100px 800px 180px;
+  background: #F7F8FA;
+  transition: background .2s linear;
+}
+
+/* ============ 顶部状态栏 ============ */
+.zone-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 40px;
+  background: #FFFFFF;
+  border-bottom: 1px solid #E5E7EB;
+}
+
+.brand { display: flex; align-items: baseline; gap: 20px; }
+.brand-mark { font-size: 34px; font-weight: 700; letter-spacing: 3px; }
+.brand-sub { font-size: 22px; color: #6B7280; }
+
+.badge {
+  font-size: 44px;
+  font-weight: 700;
+  line-height: 1.15;
+  padding: 2px 40px;
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--panel-ink);
+  border: 2px solid var(--c);
+  transition: background .2s linear, color .2s linear;
+}
+
+.top-right { display: flex; align-items: center; gap: 16px; }
+.mode-tag {
+  font-size: 20px;
+  color: #6B7280;
+  border: 1px solid #D1D5DB;
+  border-radius: 6px;
+  padding: 4px 12px;
+}
+.clock {
+  font-size: 28px;
+  font-variant-numeric: tabular-nums;
+  color: #374151;
+  font-family: "Consolas", "SFMono-Regular", monospace;
+  min-width: 78px;
+  text-align: right;
+}
+
+/* ============ 主体三栏 ============ */
+.main {
+  display: grid;
+  grid-template-columns: 300px 800px 820px;
+  height: 800px;
+}
+
+/* 左：传感器 */
+.zone-left {
+  padding: 16px;
+  display: grid;
+  grid-template-rows: repeat(4, 1fr);
+  gap: 12px;
+  background: #FFFFFF;
+  border-right: 1px solid #E5E7EB;
+}
+
+.sensor {
+  background: #F7F8FA;
+  border: 1px solid #E5E7EB;
+  border-radius: 10px;
+  padding: 14px 18px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.sensor-name { font-size: 20px; color: #6B7280; }
+.sensor-row { display: flex; align-items: baseline; }
+.sensor-val {
+  font-size: 54px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: #1F2328;
+}
+.sensor-unit { font-size: 19px; color: #6B7280; margin-left: 6px; }
+.sensor-bar { height: 8px; background: #E5E7EB; border-radius: 4px; overflow: hidden; }
+.sensor-bar i {
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: #6B7280;
+  border-radius: 4px;
+  transition: width .25s linear, background .25s linear;
+}
+.sensor.hot .sensor-val { color: var(--c); }
+.sensor.hot .sensor-bar i { background: var(--c); }
+
+/* 中：视觉 */
+.zone-center {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  background: #F7F8FA;
+}
+
+.camera {
+  position: relative;
+  height: 420px;
+  border-radius: 12px;
+  overflow: hidden;
+  background-color: #111418;
+  /* 想放真实截图：把图放进来，这里改成 url("assets/frame.jpg") */
+  background-image: none;
+  background-size: cover;
+  background-position: center;
+}
+.camera-empty {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 19px;
+  color: rgba(255,255,255,.30);
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+.camera-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255,255,255,.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.055) 1px, transparent 1px);
+  background-size: 80px 80px;
+}
+.camera-hud {
+  position: absolute;
+  font-family: "Consolas", "SFMono-Regular", monospace;
+  font-size: 20px;
+  color: rgba(255,255,255,.62);
+  letter-spacing: 1px;
+}
+.hud-tl { top: 18px; left: 20px; }
+.hud-tr { top: 18px; right: 20px; }
+.camera-badge {
+  position: absolute;
+  left: 20px;
+  bottom: 20px;
+  font-size: 34px;
+  font-weight: 700;
+  color: #FFFFFF;
+  background: rgba(0,0,0,.42);
+  border: 2px solid rgba(255,255,255,.28);
+  border-radius: 10px;
+  padding: 6px 22px;
+}
+.camera-badge.hit {
+  background: rgba(194,65,12,.86);
+  border-color: #FED7AA;
+}
+
+.vision-info {
+  height: 132px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+.vcell {
+  background: #FFFFFF;
+  border: 1px solid #E5E7EB;
+  border-radius: 10px;
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+}
+.vcell-k { font-size: 18px; color: #6B7280; }
+.vcell-v {
+  font-size: 32px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.vcell-v.mute { color: #9CA3AF; }
+
+.vision-note {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  background: #FFFFFF;
+  border: 1px solid #E5E7EB;
+  border-left: 4px solid #D1D5DB;
+  border-radius: 10px;
+  padding: 14px 24px;
+  overflow: hidden;
+}
+.vn-k {
+  font-size: 19px;
+  font-weight: 500;
+  color: #374151;
+  white-space: nowrap;
+}
+.vn-t {
+  font-size: 18px;
+  line-height: 1.45;
+  color: #6B7280;
+}
+
+/* 右：大字指令 */
+.zone-right {
+  background: var(--panel);
+  color: var(--panel-ink);
+  padding: 36px 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: background .2s linear, color .2s linear;
+}
+.instr-kicker {
+  font-size: 26px;
+  font-weight: 500;
+  letter-spacing: 6px;
+  color: var(--panel-dim);
+}
+.instr-text {
+  font-size: 80px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 2px;
+  word-break: break-word;
+  text-wrap: balance;
+}
+.instr-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.voice-pill {
+  font-size: 22px;
+  border-radius: 999px;
+  padding: 6px 18px;
+  background: rgba(0,0,0,.08);
+  color: var(--panel-dim);
+  border: 1px solid rgba(0,0,0,.12);
+  white-space: nowrap;
+}
+.voice-pill.muted { opacity: .88; }
+.app[data-state="EVAC"] .voice-pill {
+  background: rgba(255,255,255,.16);
+  color: #FFFFFF;
+  border-color: rgba(255,255,255,.4);
+}
+.instr-note { font-size: 19px; color: var(--panel-dim); white-space: nowrap; }
+
+/* ============ 底部时间线 ============ */
+.zone-bottom {
+  background: #FFFFFF;
+  border-top: 1px solid #E5E7EB;
+  padding: 18px 40px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.timeline-head { display: flex; align-items: baseline; gap: 14px; }
+.timeline-title { font-size: 20px; font-weight: 500; color: #374151; }
+.timeline-sub { font-size: 17px; color: #9CA3AF; }
+
+.timeline-list {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 14px;
+}
+.ev {
+  background: #F7F8FA;
+  border: 1px solid #E5E7EB;
+  border-left: 4px solid #9CA3AF;
+  border-radius: 8px;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow: hidden;
+}
+.ev.lv-warn { border-left-color: #D97706; }
+.ev.lv-confirm { border-left-color: #C2410C; }
+.ev.lv-evac { border-left-color: #DC2626; background: #FEF2F2; }
+.ev-time {
+  font-size: 16px;
+  color: #9CA3AF;
+  font-family: "Consolas", "SFMono-Regular", monospace;
+}
+.ev-text { font-size: 17px; line-height: 1.35; color: #374151; }
+.ev-empty {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  font-size: 17px;
+  color: #9CA3AF;
+}
+
+/* ============ 顶栏按钮 ============ */
+.btn {
+  font-family: inherit;
+  font-size: 16px;
+  line-height: 1;
+  padding: 9px 16px;
+  border-radius: 8px;
+  border: 1px solid #D1D5DB;
+  background: #FFFFFF;
+  color: #374151;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn:hover { background: #F3F4F6; }
+.btn-primary {
+  background: #1F2328;
+  border-color: #1F2328;
+  color: #FFFFFF;
+}
+.btn-primary:hover { background: #374151; }
+
+/* ============ 启动失败提示 ============ */
+.boot-error {
+  position: fixed;
+  inset: 0;
+  z-index: 99;
+  background: #FFF7ED;
+  color: #7C2D12;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 80px;
+  text-align: center;
+}
+.boot-error h1 { font-size: 34px; font-weight: 700; }
+.boot-error p { font-size: 20px; line-height: 1.7; color: #9A3412; }
+.boot-error code {
+  font-family: "Consolas", monospace;
+  background: rgba(0,0,0,.06);
+  padding: 2px 8px;
+  border-radius: 4px;
+}
