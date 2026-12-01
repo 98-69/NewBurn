@@ -1,0 +1,44 @@
+﻿# 接口契约 v0.1 · 语音段（prompt / speak）
+
+> 状态：草稿，待集成确认。字段一旦冻结，改名必须先改本文档，再改代码。
+
+## 1. prompt 对象（data/prompts.json 的数组元素）
+
+| 字段 | 类型 | 必填 | 取值 / 说明 | 使用者 |
+|---|---|---|---|---|
+| id | string | 是 | promptId，snake_case，与音频文件名一致（去掉 _vN） | 全部 |
+| state | string | 是 | 触发状态，取值见第 2 节 | 状态机 |
+| text | string | 是 | 屏幕大字文案，≤12 字，口语、可执行 | 前端 |
+| audio | string | 是 | 相对路径，如 assets/audio/warn_oil_v1.mp3 | 语音 |
+| priority | number | 是 | 100 撤离 / 90 故障 / 80 确认 / 50 提示 / 20 播片 | 语音 |
+| repeatSec | number | 是 | 重复间隔（秒），0 = 不重复 | 语音 |
+| expireSec | number | 是 | 超过该秒数视为过期，不再播 | 语音 |
+
+## 2. P0 状态 → promptId 映射（草稿，待集成确认）
+
+| 状态 | promptId | text 草稿 | priority | repeatSec | expireSec |
+|---|---|---|---|---|---|
+| NORMAL | — | 不播报（安静才是正常） | — | — | — |
+| WARNING | warn_oil | 油温过高，立即关火 | 80 | 3 | 10 |
+| CONFIRM | confirm_oil | 关火了吗？请回答 | 80 | 5 | 15 |
+| EVAC | evac_now | 立即撤离，不要回头 | 100 | 2 | 20 |
+| FAULT | fault_sys | 系统异常，请看字幕 | 90 | 5 | 30 |
+| SHELTER | — | P1，不在本期范围 | — | — | — |
+
+## 3. speak() 签名与行为
+
+    speak(promptId, opts?) -> void
+
+- 入参 promptId 必须在 prompts.json 中存在；不存在时返回 false，不抛异常。
+- 优先级：数字大的打断数字小的；同级不打断。
+- 重复：同一 promptId 在 repeatSec 内不重复播。
+- 过期：距首次触达超过 expireSec，不再播。
+- 降级：音频缺失或自动播放被拦截时，不得静默——返回 false，由前端退到「字幕 + 闪烁」。
+- 状态变化：旧指令立即停止（不叠音），再播新指令。
+
+## 4. 未决项（等三方回复后更新）
+
+- [ ] 集成：P0 是否就这四个状态？NORMAL / SHELTER 是否确认不播？
+- [ ] 集成：state.js 通过什么方式通知语音（直接调 speak 还是发事件）？
+- [ ] 验证：4 条文案的安全审查（不替代 119、不宣称真实火场性能）
+- [ ] 前端：字幕与音频是逐字同步还是整句同步，允许多少毫秒偏差？
