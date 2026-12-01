@@ -1,0 +1,78 @@
+{
+  "version": "0.1",
+  "note": "帧格式为界面自用格式，state 取值遵循 docs/contracts.md 第 2 节（NORMAL / WARNING / CONFIRM / EVAC / FAULT），promptId 引用 data/prompts.json。待「集成与节奏」确认后可按其 state.js 调整。",
+  "scenes": [
+    {
+      "id": "kitchen_oil",
+      "name": "厨房油锅起火",
+      "camera": "CAM-01 · 灶台上方",
+      "duration": 40000,
+      "frames": [
+        {
+          "at": 0,
+          "state": "NORMAL",
+          "promptId": null,
+          "sensors": { "temp": 24.1, "smoke": 0.02, "co": 0, "flame": 0 },
+          "vision": { "available": true, "label": "none", "confidence": 0.0, "latency": 118 },
+          "event": { "level": "normal", "text": "系统待机，传感器自检通过" }
+        },
+        {
+          "at": 5000,
+          "state": "NORMAL",
+          "promptId": null,
+          "sensors": { "temp": 26.4, "smoke": 0.03, "co": 0, "flame": 0 },
+          "vision": { "available": true, "label": "none", "confidence": 0.0, "latency": 121 },
+          "event": null
+        },
+        {
+          "at": 9000,
+          "state": "WARNING",
+          "promptId": "warn_oil",
+          "sensors": { "temp": 41.8, "smoke": 0.06, "co": 2, "flame": 0 },
+          "vision": { "available": true, "label": "smoke", "confidence": 0.41, "latency": 134 },
+          "event": { "level": "warn", "text": "灶台温升 3.1℃/s，超过阈值" }
+        },
+        {
+          "at": 14000,
+          "state": "WARNING",
+          "promptId": "warn_oil",
+          "sensors": { "temp": 78.2, "smoke": 0.14, "co": 6, "flame": 0 },
+          "vision": { "available": true, "label": "smoke", "confidence": 0.63, "latency": 127 },
+          "event": { "level": "warn", "text": "上方烟雾浓度持续上升" }
+        },
+        {
+          "at": 18000,
+          "state": "CONFIRM",
+          "promptId": "confirm_oil",
+          "sensors": { "temp": 126.5, "smoke": 0.31, "co": 11, "flame": 1 },
+          "vision": { "available": true, "label": "flame", "confidence": 0.86, "latency": 142 },
+          "event": { "level": "confirm", "text": "视觉确认：灶台区域明火" }
+        },
+        {
+          "at": 26000,
+          "state": "CONFIRM",
+          "promptId": "confirm_oil",
+          "sensors": { "temp": 148.0, "smoke": 0.52, "co": 18, "flame": 1 },
+          "vision": { "available": true, "label": "flame", "confidence": 0.91, "latency": 139 },
+          "event": { "level": "confirm", "text": "温升未回落，指令保持" }
+        },
+        {
+          "at": 33000,
+          "state": "EVAC",
+          "promptId": "evac_now",
+          "sensors": { "temp": 236.4, "smoke": 1.12, "co": 46, "flame": 1 },
+          "vision": { "available": true, "label": "flame", "confidence": 0.94, "latency": 151 },
+          "event": { "level": "evac", "text": "火势扩大，判定已无法自行处置" }
+        },
+        {
+          "at": 40000,
+          "state": "EVAC",
+          "promptId": "evac_now",
+          "sensors": { "temp": 268.0, "smoke": 1.6, "co": 63, "flame": 1 },
+          "vision": { "available": true, "label": "flame", "confidence": 0.96, "latency": 148 },
+          "event": null
+        }
+      ]
+    }
+  ]
+}
