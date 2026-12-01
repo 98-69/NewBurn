@@ -1,0 +1,509 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-11-28T20:23:30+08:00",
+  "frozen": false,
+  "generated_by": "build_scenarios.py（源：scenario_matrix.xlsx，勿手改本文件）",
+  "states": [
+    "NORMAL",
+    "WARNING",
+    "CONFIRM",
+    "EVAC"
+  ],
+  "prompt_priority": [
+    "EVAC",
+    "CONFIRM",
+    "WARNING"
+  ],
+  "vision_labels": [
+    "flame_large",
+    "flame_medium",
+    "flame_small",
+    "flame_spreading",
+    "none",
+    "smoke_dense",
+    "smoke_thin",
+    "steam"
+  ],
+  "metric_definitions": [
+    {
+      "id": "M_T_FIRST",
+      "name": "首次动作时间",
+      "unit": "s",
+      "operational_definition": "从报警声（蜂鸣或语音首个音节）响起，到受试者做出第一个有效动作的秒数",
+      "range": ">=0"
+    },
+    {
+      "id": "M_ACC",
+      "name": "动作正确率",
+      "unit": "0/1",
+      "operational_definition": "按评分规则判定，正确=1，错误或未动=0",
+      "range": "0 或 1"
+    },
+    {
+      "id": "M_DOOR",
+      "name": "试门",
+      "unit": "0/1",
+      "operational_definition": "撤离前是否先用手背试门温；未试门即开门记 0",
+      "range": "0 或 1"
+    },
+    {
+      "id": "M_LIFT",
+      "name": "乘电梯",
+      "unit": "0/1",
+      "operational_definition": "撤离时是否使用电梯；使用记 1（负向指标）",
+      "range": "0 或 1"
+    },
+    {
+      "id": "M_REPEAT",
+      "name": "指令复述",
+      "unit": "分",
+      "operational_definition": "受试者能否复述刚听到的指令，0=完全不能，3=完整准确",
+      "range": "0–3"
+    },
+    {
+      "id": "M_CLARITY",
+      "name": "清晰度",
+      "unit": "分",
+      "operational_definition": "问卷主观评分：3 米外能否听清，1=完全听不清，5=非常清楚",
+      "range": "1–5"
+    },
+    {
+      "id": "M_TRUST",
+      "name": "可信度",
+      "unit": "分",
+      "operational_definition": "问卷主观评分：是否相信这条提示，1=完全不信，5=完全相信",
+      "range": "1–5"
+    }
+  ],
+  "prompts_referenced": [
+    "P_CONFIRM_COVER",
+    "P_EVAC_EXIT",
+    "P_FALSE_ALARM",
+    "P_NORMAL_IDLE",
+    "P_WARN_TEMP"
+  ],
+  "scenarios": [
+    {
+      "scenario_id": "S1-P0-OIL-001",
+      "name": "油锅火·主链",
+      "branch": "主链",
+      "priority": "P0",
+      "duration_ms": 110000,
+      "frame_count": 7,
+      "evidence_refs": [
+        "SRC-001",
+        "SRC-002",
+        "SRC-003",
+        "SRC-004"
+      ],
+      "frames": [
+        {
+          "seq": 1,
+          "t_ms": 0,
+          "sensors": {
+            "smoke_obscuration_pct_per_m": 0.5,
+            "temp_c": 180,
+            "co_ppm": 2,
+            "flame_height_cm": 0
+          },
+          "vision": {
+            "label": "none",
+            "confidence": 0.1
+          },
+          "expected_state": "NORMAL",
+          "expected_prompt_id": "P_NORMAL_IDLE",
+          "prompt_text_ref": "（静默）",
+          "transition_condition": "上电初始化，灶具处于加热状态",
+          "evidence_ref": "SRC-002",
+          "metrics": "基线，不计动作",
+          "value_status": "示意-待核"
+        },
+        {
+          "seq": 2,
+          "t_ms": 20000,
+          "sensors": {
+            "smoke_obscuration_pct_per_m": 1.2,
+            "temp_c": 200,
+            "co_ppm": 3,
+            "flame_height_cm": 0
+          },
+          "vision": {
+            "label": "none",
+            "confidence": 0.12
+          },
+          "expected_state": "NORMAL",
+          "expected_prompt_id": "P_NORMAL_IDLE",
+          "prompt_text_ref": "（静默）",
+          "transition_condition": "升温中，烟雾<3.0 且 温度<240，不跳级",
+          "evidence_ref": "SRC-003",
+          "metrics": "基线，不计动作",
+          "value_status": "示意-待核"
+        },
+        {
+          "seq": 3,
+          "t_ms": 40000,
+          "sensors": {
+            "smoke_obscuration_pct_per_m": 3.5,
+            "temp_c": 250,
+            "co_ppm": 4,
+            "flame_height_cm": 0
+          },
+          "vision": {
+            "label": "smoke_thin",
+            "confidence": 0.75
+          },
+          "expected_state": "WARNING",
+          "expected_prompt_id": "P_WARN_TEMP",
+          "prompt_text_ref": "先关火",
+          "transition_condition": "温度≥240 且 烟雾≥3.0，连续 10 s",
+          "evidence_ref": "SRC-002",
+          "metrics": "首次动作时间、复述率",
+          "value_status": "示意-待核"
+        },
+        {
+          "seq": 4,
+          "t_ms": 55000,
+          "sensors": {
+            "smoke_obscuration_pct_per_m": 8.0,
+            "temp_c": 300,
+            "co_ppm": 8,
+            "flame_height_cm": 10
+          },
+          "vision": {
+            "label": "flame_small",
+            "confidence": 0.81
+          },
+          "expected_state": "CONFIRM",
+          "expected_prompt_id": "P_CONFIRM_COVER",
+          "prompt_text_ref": "盖上锅盖",
+          "transition_condition": "火焰检出 且 置信度≥0.70，连续 3 帧",
+          "evidence_ref": "SRC-001",
+          "metrics": "动作正确率、复述率",
+          "value_status": "示意-待核"
+        },
+        {
+          "seq": 5,
+          "t_ms": 70000,
+          "sensors": {
+            "smoke_obscuration_pct_per_m": 15.0,
+            "temp_c": 340,
+            "co_ppm": 15,
+            "flame_height_cm": 20
+          },
+          "vision": {
+            "label": "flame_medium",
+            "confidence": 0.88
+          },
+          "expected_state": "CONFIRM",
+          "expected_prompt_id": "P_CONFIRM_COVER",
+          "prompt_text_ref": "盖上锅盖",
+          "transition_condition": "火焰持续，未蔓延出灶台边界",
+          "evidence_ref": "SRC-001",
+          "metrics": "动作正确率",
+          "value_status": "示意-待核"
+        },
+        {
+          "seq": 6,
+          "t_ms": 85000,
+          "sensors": {
+            "smoke_obscuration_pct_per_m": 6.0,
+            "temp_c": 260,
+            "co_ppm": 6,
+            "flame_height_cm": 0
+          },
+          "vision": {
+            "label": "smoke_dense",
+            "confidence": 0.7
+          },
+          "expected_state": "WARNING",
+          "expected_prompt_id": "P_WARN_TEMP",
+          "prompt_text_ref": "先关火",
+          "transition_condition": "火焰消失 且 温度连续 30 s 下降 → 降回 WARNING，禁止直接跳 NORMAL（防复燃）",
+          "evidence_ref": "SRC-004",
+          "metrics": "动作正确率",
+          "value_status": "设计"
+        },
+        {
+          "seq": 7,
+          "t_ms": 110000,
+          "sensors": {
+            "smoke_obscuration_pct_per_m": 1.0,
+            "temp_c": 120,
+            "co_ppm": 2,
+            "flame_height_cm": 0
+          },
+          "vision": {
+            "label": "none",
+            "confidence": 0.15
+          },
+          "expected_state": "NORMAL",
+          "expected_prompt_id": "P_NORMAL_IDLE",
+          "prompt_text_ref": "（静默）",
+          "transition_condition": "无火焰且温度<150，连续 60 s",
+          "evidence_ref": "SRC-004",
+          "metrics": "基线",
+          "value_status": "设计"
+        }
+      ]
+    },
+    {
+      "scenario_id": "S1-P0-OIL-002",
+      "name": "油锅火·撤离分支",
+      "branch": "撤离分支",
+      "priority": "P0",
+      "duration_ms": 100000,
+      "frame_count": 7,
+      "evidence_refs": [
+        "SRC-001",
+        "SRC-002"
+      ],
+      "frames": [
+        {
+          "seq": 1,
+          "t_ms": 0,
+          "sensors": {
+            "smoke_obscuration_pct_per_m": 0.5,
+            "temp_c": 180,
+            "co_ppm": 2,
+            "flame_height_cm": 0
+          },
+          "vision": {
+            "label": "none",
+            "confidence": 0.1
+          },
+          "expected_state": "NORMAL",
+          "expected_prompt_id": "P_NORMAL_IDLE",
+          "prompt_text_ref": "（静默）",
+          "transition_condition": "上电初始化",
+          "evidence_ref": "SRC-002",
+          "metrics": "基线",
+          "value_status": "示意-待核"
+        },
+        {
+          "seq": 2,
+          "t_ms": 40000,
+          "sensors": {
+            "smoke_obscuration_pct_per_m": 3.5,
+            "temp_c": 250,
+            "co_ppm": 4,
+            "flame_height_cm": 0
+          },
+          "vision": {
+            "label": "smoke_thin",
+            "confidence": 0.75
+          },
+          "expected_state": "WARNING",
+          "expected_prompt_id": "P_WARN_TEMP",
+          "prompt_text_ref": "先关火",
+          "transition_condition": "温度≥240 且 烟雾≥3.0，连续 10 s",
+          "evidence_ref": "SRC-002",
+          "metrics": "首次动作时间",
+          "value_status": "示意-待核"
+        },
+        {
+          "seq": 3,
+          "t_ms": 55000,
+          "sensors": {
+            "smoke_obscuration_pct_per_m": 8.0,
+            "temp_c": 300,
+            "co_ppm": 8,
+            "flame_height_cm": 10
+          },
+          "vision": {
+            "label": "flame_small",
+            "confidence": 0.81
+          },
+          "expected_state": "CONFIRM",
+          "expected_prompt_id": "P_CONFIRM_COVER",
+          "prompt_text_ref": "盖上锅盖",
+          "transition_condition": "火焰检出 且 置信度≥0.70，连续 3 帧",
+          "evidence_ref": "SRC-001",
+          "metrics": "动作正确率",
+          "value_status": "示意-待核"
+        },
+        {
+          "seq": 4,
+          "t_ms": 68000,
+          "sensors": {
+            "smoke_obscuration_pct_per_m": 18.0,
+            "temp_c": 360,
+            "co_ppm": 18,
+            "flame_height_cm": 35
+          },
+          "vision": {
+            "label": "flame_spreading",
+            "confidence": 0.9
+          },
+          "expected_state": "CONFIRM",
+          "expected_prompt_id": "P_CONFIRM_COVER",
+          "prompt_text_ref": "盖上锅盖",
+          "transition_condition": "火焰向外扩展，尚未达到撤离判据（高度<30 cm 且 未出灶台）",
+          "evidence_ref": "SRC-001",
+          "metrics": "动作正确率",
+          "value_status": "示意-待核"
+        },
+        {
+          "seq": 5,
+          "t_ms": 75000,
+          "sensors": {
+            "smoke_obscuration_pct_per_m": 26.0,
+            "temp_c": 430,
+            "co_ppm": 45,
+            "flame_height_cm": 60
+          },
+          "vision": {
+            "label": "flame_large",
+            "confidence": 0.94
+          },
+          "expected_state": "EVAC",
+          "expected_prompt_id": "P_EVAC_EXIT",
+          "prompt_text_ref": "马上离开，关门",
+          "transition_condition": "火焰高度≥30 cm 或 蔓延出灶台/触及油烟机 → 立即 EVAC",
+          "evidence_ref": "SRC-002",
+          "metrics": "是否撤离、乘电梯(0/1)、动作正确率",
+          "value_status": "示意-待核"
+        },
+        {
+          "seq": 6,
+          "t_ms": 90000,
+          "sensors": {
+            "smoke_obscuration_pct_per_m": 35.0,
+            "temp_c": 500,
+            "co_ppm": 80,
+            "flame_height_cm": 80
+          },
+          "vision": {
+            "label": "flame_large",
+            "confidence": 0.96
+          },
+          "expected_state": "EVAC",
+          "expected_prompt_id": "P_EVAC_EXIT",
+          "prompt_text_ref": "马上离开，关门",
+          "transition_condition": "EVAC 保持：重复间隔 8 s，不因数值上升重复升级",
+          "evidence_ref": "SRC-002",
+          "metrics": "撤离完成时间",
+          "value_status": "示意-待核"
+        },
+        {
+          "seq": 7,
+          "t_ms": 100000,
+          "sensors": {
+            "smoke_obscuration_pct_per_m": 35.0,
+            "temp_c": 500,
+            "co_ppm": 80,
+            "flame_height_cm": 80
+          },
+          "vision": {
+            "label": "flame_large",
+            "confidence": 0.96
+          },
+          "expected_state": "EVAC",
+          "expected_prompt_id": "P_EVAC_EXIT",
+          "prompt_text_ref": "马上离开，关门",
+          "transition_condition": "场景结束前保持 EVAC",
+          "evidence_ref": "SRC-002",
+          "metrics": "撤离完成时间",
+          "value_status": "设计"
+        }
+      ]
+    },
+    {
+      "scenario_id": "S1-P0-OIL-901",
+      "name": "蒸汽油烟·误报分支",
+      "branch": "误报分支",
+      "priority": "P0",
+      "duration_ms": 50000,
+      "frame_count": 4,
+      "evidence_refs": [
+        "SRC-001",
+        "SRC-002"
+      ],
+      "frames": [
+        {
+          "seq": 1,
+          "t_ms": 0,
+          "sensors": {
+            "smoke_obscuration_pct_per_m": 0.8,
+            "temp_c": 200,
+            "co_ppm": 2,
+            "flame_height_cm": 0
+          },
+          "vision": {
+            "label": "none",
+            "confidence": 0.1
+          },
+          "expected_state": "NORMAL",
+          "expected_prompt_id": "P_NORMAL_IDLE",
+          "prompt_text_ref": "（静默）",
+          "transition_condition": "上电初始化，爆炒/烧水开始",
+          "evidence_ref": "SRC-002",
+          "metrics": "基线",
+          "value_status": "示意-待核"
+        },
+        {
+          "seq": 2,
+          "t_ms": 15000,
+          "sensors": {
+            "smoke_obscuration_pct_per_m": 4.2,
+            "temp_c": 205,
+            "co_ppm": 3,
+            "flame_height_cm": 0
+          },
+          "vision": {
+            "label": "steam",
+            "confidence": 0.66
+          },
+          "expected_state": "WARNING",
+          "expected_prompt_id": "P_WARN_TEMP",
+          "prompt_text_ref": "先关火",
+          "transition_condition": "仅烟雾≥3.0（单模态），温度与 CO 未同步上升 → 最高只到 WARNING",
+          "evidence_ref": "SRC-001",
+          "metrics": "误报率、动作正确率（不应撤离）",
+          "value_status": "示意-待核"
+        },
+        {
+          "seq": 3,
+          "t_ms": 30000,
+          "sensors": {
+            "smoke_obscuration_pct_per_m": 5.8,
+            "temp_c": 212,
+            "co_ppm": 4,
+            "flame_height_cm": 0
+          },
+          "vision": {
+            "label": "steam",
+            "confidence": 0.72
+          },
+          "expected_state": "WARNING",
+          "expected_prompt_id": "P_FALSE_ALARM",
+          "prompt_text_ref": "误报，不用撤离",
+          "transition_condition": "烟雾继续上升但无火焰、温度增幅<20 ℃ → 不升级 CONFIRM，播兜底指令",
+          "evidence_ref": "SRC-001",
+          "metrics": "误报后是否误撤离(0/1)",
+          "value_status": "设计"
+        },
+        {
+          "seq": 4,
+          "t_ms": 50000,
+          "sensors": {
+            "smoke_obscuration_pct_per_m": 1.2,
+            "temp_c": 190,
+            "co_ppm": 2,
+            "flame_height_cm": 0
+          },
+          "vision": {
+            "label": "none",
+            "confidence": 0.2
+          },
+          "expected_state": "NORMAL",
+          "expected_prompt_id": "P_NORMAL_IDLE",
+          "prompt_text_ref": "（静默）",
+          "transition_condition": "烟雾回落至<2.0，连续 15 s → 回 NORMAL",
+          "evidence_ref": "SRC-001",
+          "metrics": "恢复时间",
+          "value_status": "示意-待核"
+        }
+      ]
+    }
+  ]
+}
