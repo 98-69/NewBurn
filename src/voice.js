@@ -1,6 +1,5 @@
-/* voice.js — 指令与语音模块 v0.3（真实播放 + 失败降级）
+/* voice.js — 指令与语音模块 v0.4（真实播放 + 失败降级 + 状态自愈）
  * 契约：docs/contracts.md
- * 依赖：data/prompts.json、assets/audio/*.mp3
  */
 (function (global) {
   'use strict';
@@ -35,6 +34,12 @@
         log('音频加载失败', id);
         emit('voice:degraded', { promptId: id, reason: 'load-error' });
       });
+      el.addEventListener('ended', function () {
+        if (state.current && state.current.id === id) {
+          state.current = null;
+          emit('voice:end', { promptId: id });
+        }
+      });
       state.audio[id] = el;
       return new Promise(function (done) {
         if (el.readyState >= 3) return done(id);
@@ -43,6 +48,11 @@
       });
     });
     return Promise.all(tasks);
+  }
+  function isPlaying(entry) {
+    if (!entry) return false;
+    var el = state.audio[entry.id];
+    return !!(el && !el.paused && !el.ended);
   }
   function unlock() {
     state.unlocked = true;
@@ -89,7 +99,14 @@
       if (last && (t - last) < (p.repeatSec || 0)) { log('skip repeat', promptId); return false; }
       var first = state.firstTriggeredAt[promptId] || 0;
       if (first && p.expireSec && (t - first) > p.expireSec) { log('skip expired', promptId); return false; }
-      if (state.current && state.current.priority >= (p.priority || 0)) { log('skip lower priority', promptId); return false; }
+      if (state.current && isPlaying(state.current) && state.current.priority >= (p.priority || 0)) {
+        log('skip lower priority', promptId);
+        return false;
+      }
+      if (state.current && !isPlaying(state.current)) {
+        log('清理已结束的 current', state.current.id);
+        state.current = null;
+      }
     }
     stop('interrupt');
     if (!state.firstTriggeredAt[promptId]) state.firstTriggeredAt[promptId] = t;
@@ -102,17 +119,10 @@
     if (pr && pr.catch) {
       pr.catch(function (err) {
         log('play 失败', promptId, err && err.name);
-        var wasCurrent = state.current && state.current.id === promptId;
-        if (wasCurrent) state.current = null;
+        if (state.current && state.current.id === promptId) state.current = null;
         emit('voice:degraded', { promptId: promptId, reason: (err && err.name) || 'play-error' });
       });
     }
-    el.onended = function () {
-      if (state.current && state.current.id === promptId) {
-        state.current = null;
-        emit('voice:end', { promptId: promptId });
-      }
-    };
     return true;
   }
   function resetState() {
