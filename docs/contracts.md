@@ -1,4 +1,4 @@
-﻿# 接口契约 v0.1 · 语音段（prompt / speak）
+# 接口契约 v0.1 · 语音段（prompt / speak）
 
 > 状态：草稿，待集成确认。字段一旦冻结，改名必须先改本文档，再改代码。
 
@@ -19,10 +19,10 @@
 | 状态 | promptId | text 草稿 | priority | repeatSec | expireSec |
 |---|---|---|---|---|---|
 | NORMAL | — | 不播报（安静才是正常） | — | — | — |
-| WARNING | warn_oil | 油温过高，立即关火 | 80 | 3 | 10 |
-| CONFIRM | confirm_oil | 关火了吗？请回答 | 80 | 5 | 15 |
-| EVAC | evac_now | 立即撤离，不要回头 | 100 | 2 | 20 |
-| FAULT | fault_sys | 系统异常，请看字幕 | 90 | 5 | 30 |
+| WARNING | warn_oil | 油温过高。立即关火。 | 80 | 3 | 10 |
+| CONFIRM | confirm_oil | 关火了吗？请回答。。 | 80 | 5 | 15 |
+| EVAC | evac_now | 快走！马上撤离！ | 100 | 2 | 20 |
+| FAULT | fault_sys | 系统异常。请看字幕。 | 90 | 5 | 30 |
 | SHELTER | — | P1，不在本期范围 | — | — | — |
 
 ## 3. speak() 签名与行为
