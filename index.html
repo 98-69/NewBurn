@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>初燃 · 界面与可视化</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app" class="app" data-state="NORMAL">
+
+  <header class="zone-top">
+    <div class="brand">
+      <span class="brand-mark">初燃</span>
+      <span class="brand-sub" id="sceneName">—</span>
+    </div>
+    <div class="badge" id="stateBadge">待机</div>
+    <div class="top-right">
+      <button id="btnPlay" class="btn btn-primary">开始演示</button>
+      <button id="btnReset" class="btn">重置</button>
+      <span class="mode-tag">演示模式</span>
+      <span class="clock" id="clock">00:00</span>
+    </div>
+  </header>
+
+  <main class="main">
+
+    <section class="zone-left" id="sensors"></section>
+
+    <section class="zone-center">
+      <div class="camera" id="camera">
+        <div class="camera-grid"></div>
+        <div class="camera-hud hud-tl" id="camLabel">CAM-01</div>
+        <div class="camera-hud hud-tr" id="camTime">00:00</div>
+        <div class="camera-empty">摄像头画面 · 演示时可替换为截图</div>
+        <div class="camera-badge" id="visionBadge">—</div>
+      </div>
+      <div class="vision-info" id="visionInfo"></div>
+      <div class="vision-note">
+        <span class="vn-k">视觉只做复核</span>
+        <span class="vn-t">先由传感器与规则判级，视觉仅在画面内确认「有没有明火和浓烟」，不单独触发撤离。</span>
+      </div>
+    </section>
+
+    <section class="zone-right">
+      <div class="instr-kicker">现在做这一件事</div>
+      <div class="instr-text" id="instructionText">等待指令</div>
+      <div class="instr-foot">
+        <span class="voice-pill" id="voicePill">未播报</span>
+        <span class="instr-note">不确定时，默认撤离</span>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="zone-bottom">
+    <div class="timeline-head">
+      <span class="timeline-title">事件时间线</span>
+      <span class="timeline-sub">最近 5 条</span>
+    </div>
+    <div class="timeline-list" id="timeline"></div>
+  </footer>
+
+</div>
+
+<script src="src/voice.js"></script>
+<script src="src/app.js"></script>
+</body>
+</html>
