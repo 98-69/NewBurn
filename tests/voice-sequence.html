@@ -30,7 +30,7 @@
 <table>
   <tr><th>场景</th><th>时刻</th><th>应有行为</th></tr>
   <tr><td>① 基本序列</td><td>2s / 6s / 10s</td><td>依次播 WARNING、CONFIRM、EVAC；EVAC 应打断前一句</td></tr>
-  <tr><td>② 重复抑制</td><td>0s / 2s / 5s</td><td>0s 播；2s 不播（repeatSec=3）；5s 又播</td></tr>
+  <tr><td>② 重复抑制</td><td>0s / 3s / 9s</td><td>0s 播；3s 不播（repeatSec=7）；9s 又播</td></tr>
   <tr><td>③ 过期抑制</td><td>0s / 11s</td><td>0s 播；11s 不播（expireSec=10，已过期）</td></tr>
 </table>
 
@@ -58,8 +58,8 @@ var SCEN = {
   ],
   s2: [
     { t: 0, label: 'WARNING 第 1 次',      id: 'warn_oil' },
-    { t: 2, label: 'WARNING 第 2 次(2s)', id: 'warn_oil' },
-    { t: 5, label: 'WARNING 第 3 次(5s)', id: 'warn_oil' }
+    { t: 3, label: 'WARNING 第 2 次(3s)', id: 'warn_oil' },
+    { t: 9, label: 'WARNING 第 3 次(9s)', id: 'warn_oil' }
   ],
   s3: [
     { t: 0,  label: 'WARNING 第 1 次',   id: 'warn_oil' },
