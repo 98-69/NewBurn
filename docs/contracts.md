@@ -1,4 +1,4 @@
-﻿# 接口契约 v0.1 · 语音段（prompt / speak）
+# 接口契约 v0.1 · 语音段（prompt / speak）
 
 > 状态：草稿，待集成确认。字段一旦冻结，改名必须先改本文档，再改代码。
 
@@ -19,10 +19,11 @@
 | 状态 | promptId | text 草稿 | priority | repeatSec | expireSec |
 |---|---|---|---|---|---|
 | NORMAL | — | 不播报（安静才是正常） | — | — | — |
-| WARNING | warn_oil | 油温过高，立即关火 | 80 | 3 | 10 |
-| CONFIRM | confirm_oil | 关火，盖锅盖，别浇水 | 80 | 5 | 15 |
-| EVAC | evac_now | 立即撤离，不要回头 | 100 | 2 | 20 |
-| FAULT | fault_sys | 系统异常，请看字幕 | 90 | 5 | 30 |
+| WARNING | warn_oil | 油温过高。立即关火。 | 80 | 7 | 10 |
+| WARNING | false_alarm | 误报。不用撤离。 | 50 | 8 | 20 |
+| CONFIRM | confirm_oil | 盖上锅盖。 | 80 | 6 | 15 |
+| EVAC | evac_now | 马上撤离。马上撤离。 | 100 | 7 | 20 |
+| FAULT | fault_sys | 系统异常。请看字幕。 | 90 | 8 | 30 |
 | SHELTER | — | P1，不在本期范围 | — | — | — |
 
 ## 3. speak() 签名与行为
@@ -70,3 +71,20 @@ VoicePrompt.capabilities = { audio: true };
 `confirm_oil` 由「关火了吗？请回答」改为「关火，盖锅盖，别浇水」（2026-12-01）。
 原因：原文是一个需要回答的问题，但装置无麦克风、界面无回答入口，等于多给了一个
 无法执行的动作。新文案取自立项说明表 1 原文，**仍待「场景与验证」确认**。
+### 4.3 文案定稿（2026-12-03）
+
+集成确认 `CONFIRM` 语义为「**火已确认、进入初期处置**」，据此定稿：
+
+| id | 定稿文案 | 字数 | repeatSec |
+|---|---|---|---|
+| warn_oil | 油温过高。立即关火。 | 8 | 7 |
+| confirm_oil | 盖上锅盖。 | 4 | 6 |
+| evac_now | 马上撤离。马上撤离。 | 8 | 7 |
+| fault_sys | 系统异常。请看字幕。 | 8 | 8 |
+| false_alarm | 误报。不用撤离。 | 7 | 8 |
+
+补充说明：
+
+1. `EVAC` 在音频内重复两遍，因为 `app.js` 只在 `promptId` 变化时调用一次 `speak()`；集成已确认将在播放器侧补重复计时器（方案 A）。
+2. `repeatSec` 统一按「音频时长 + 3 秒」设定，避免重复时掐掉尾音。
+3. `false_alarm` 对应场景 `S1-P0-OIL-901`（爆炒蒸汽误报），priority 50（提示级）。
