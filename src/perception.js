@@ -182,11 +182,9 @@
     var label = cls;
 
     if (cls === 'flame') {
-      label = flameLevel(out.area);
+      label = 'flame';
     } else if (cls === 'smoke') {
-      // TODO(阶段3)：浓/薄需要单独的烟雾密度估计，当前统一按薄烟处理，
-      // 只用于 WARNING，不影响状态机升级
-      label = 'smoke_thin';
+      label = 'smoke';
     } else if (cls === 'steam') {
       label = 'steam';
     } else {
@@ -196,7 +194,7 @@
     if (conf < o.confMin) {
       return result('uncertain', conf, 'model', cls + ' 置信度 ' + (conf * 100).toFixed(0) + '%');
     }
-    return result(label, conf, 'model', cls + ' ' + (conf * 100).toFixed(0) + '%' + (cls === 'flame' ? ' area=' + (out.area * 100).toFixed(0) + '%' : ''));
+    return result(label, conf, 'model', cls + ' ' + (conf * 100).toFixed(0) + '%');
   }
 
   /* 火焰/烟雾占比：橙黄像素 / 画面 */

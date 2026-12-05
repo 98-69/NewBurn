@@ -12,7 +12,7 @@
 | `none` | 无火、无烟、无蒸汽 | NORMAL |
 | `smoke` | 油烟 / 烟，无明火 | WARNING |
 | `steam` | 水蒸气 | 保持当前状态，可触发误报修正 |
-| `flame` | 明火 | CONFIRM（按面积再分 small/medium/spreading/large） |
+| `flame` | 明火 | CONFIRM |
 
 ## 2. 数据
 
