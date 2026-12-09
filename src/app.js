@@ -48,6 +48,7 @@
     playing: false,
     started: false,
     events: [],
+    log: [],               /* 全量事件，供 CSV 导出；events 只留最近 5 条给界面 */
     lastPromptId: null,
     voiceStatus: 'idle',   /* idle | playing | done | degraded */
     audioReady: false,     /* voice.js 是否已声明具备真实播放能力 */
@@ -63,6 +64,12 @@
     var q = new URLSearchParams(location.search).get('fsm');
     return q !== 'off' && q !== '0';
   })();
+
+  /* 故障注入开关（docs/TEST_REPORT.md §2）：本期视觉是模拟数据，没法真去拒摄像头，
+     ?novision=1 把所有帧的 vision.available 强制置 false，用来验证「视觉挂了仍能跑」。 */
+  var INJECT = {
+    novision: new URLSearchParams(location.search).get('novision') === '1'
+  };
 
   var el = {};
   var sensorNodes = {};
@@ -101,7 +108,7 @@
   function cacheDom() {
     ['app', 'sceneName', 'stateBadge', 'clock', 'camLabel', 'camTime',
      'visionBadge', 'visionInfo', 'instructionText', 'voicePill',
-     'timeline', 'btnPlay', 'btnReset'].forEach(function (id) {
+     'timeline', 'btnPlay', 'btnReset', 'btnExport'].forEach(function (id) {
       el[id] = document.getElementById(id);
     });
   }
@@ -335,7 +342,9 @@
     for (var i = Math.max(prev + 1, 0); i <= idx; i++) {
       var ev = scene.frames[i].event;
       if (ev) {
-        state.events.push({ at: scene.frames[i].at, level: ev.level, text: ev.text });
+        var row = { at: scene.frames[i].at, level: ev.level, text: ev.text };
+        state.events.push(row);
+        state.log.push(row);       /* 全量另存一份，界面只显示 5 条，导出要全量 */
       }
     }
     if (state.events.length > MAX_EVENTS) {
@@ -347,6 +356,12 @@
 
     /* 状态由 src/state.js 决定；?fsm=off 时退回直读场景帧 */
     var f = state.frame;
+
+    /* 故障注入：视觉强制失效，用于验证降级（docs/TEST_REPORT.md F2） */
+    if (INJECT.novision) {
+      f.vision = { available: false, label: 'unavailable', confidence: 0, latency: 0 };
+    }
+
     if (state.fsmOn && window.ChuranFSM) {
       var r = window.ChuranFSM.ingest({ at: state.t, sensors: f.sensors, vision: f.vision });
       state.fsmState = r.state;
@@ -427,6 +442,7 @@
     state.playing = false;
     state.started = false;
     state.events = [];
+    state.log = [];
     state.lastPromptId = null;
     state.voiceStatus = 'idle';
     state.fsmState = 'NORMAL';
@@ -444,6 +460,83 @@
     var m = Math.floor(s / 60);
     s = s % 60;
     return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+  }
+
+  /* 导出文件的命名时间戳：20261209_2117 */
+  function fmtStamp() {
+    var d = new Date();
+    function p(n) { return (n < 10 ? '0' : '') + n; }
+    return '' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '_' +
+           p(d.getHours()) + p(d.getMinutes());
+  }
+
+  /* ============================================================
+     六之二、导出 CSV（docs/contracts.md §4）
+     ------------------------------------------------------------
+     两个来源分开标 source，绝不混：
+       scenario = 场景作者写的剧情叙述
+       fsm      = 状态机真发生的转移
+     混在一列就分不清「人编的」和「机器发生的」，数据不能拿去写报告。
+     ============================================================ */
+
+  /* 生成 CSV 文本（纯函数，便于单独验证） */
+  function buildCSV() {
+    var rows = [];
+    var lines = [];
+
+    state.log.forEach(function (e) {
+      lines.push({
+        at: e.at,
+        cells: [e.at, fmt(e.at), 'scenario', e.level, '', '', e.text]
+      });
+    });
+
+    if (state.fsmOn && window.ChuranFSM) {
+      window.ChuranFSM.trace().forEach(function (t) {
+        /* reset 那条 from/to 都是 NORMAL，没有信息量，跳过 */
+        if (t.reason === 'reset' && t.from === t.to) return;
+        lines.push({
+          at: t.at,
+          cells: [Math.round(t.at), fmt(t.at), 'fsm', '', t.from || '', t.to || '', t.reason || '']
+        });
+      });
+    }
+
+    lines.sort(function (a, b) { return a.at - b.at; });
+
+    rows.push(['time_ms', 'time', 'source', 'level', 'state_from', 'state_to', 'text']);
+    lines.forEach(function (l) { rows.push(l.cells); });
+
+    return '\ufeff' + rows.map(function (r) {          /* BOM：Excel 打开不乱码 */
+      return r.map(function (c) {
+        var s = String(c == null ? '' : c);
+        return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+      }).join(',');
+    }).join('\r\n');
+  }
+
+  function exportCSV() {
+    var csv = buildCSV();
+    var dataRows = csv.split('\r\n').length - 1;
+
+    if (dataRows <= 0) {
+      el.btnExport.textContent = '还没有数据';
+      setTimeout(function () { el.btnExport.textContent = '导出 CSV（全量）'; }, 1500);
+      return;
+    }
+
+    var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'churan_log_' + fmtStamp() + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+
+    el.btnExport.textContent = '已导出 ' + dataRows + ' 行';
+    setTimeout(function () { el.btnExport.textContent = '导出 CSV（全量）'; }, 2000);
   }
 
   function voiceLabel() {
@@ -529,6 +622,7 @@
       if (state.playing) pause(); else play();
     });
     el.btnReset.addEventListener('click', reset);
+    if (el.btnExport) el.btnExport.addEventListener('click', exportCSV);
 
     document.addEventListener('keydown', function (e) {
       if (e.code === 'Space') {
@@ -567,6 +661,8 @@
     reset: reset,
     render: render,
     prompts: promptMap,
+    exportCSV: exportCSV,
+    buildCSV: buildCSV,
     fsm: window.ChuranFSM || null,
     fsmOn: state.fsmOn
   };

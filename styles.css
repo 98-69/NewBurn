@@ -296,6 +296,8 @@ html, body {
 .timeline-head { display: flex; align-items: baseline; gap: 14px; }
 .timeline-title { font-size: 20px; font-weight: 500; color: #374151; }
 .timeline-sub { font-size: 17px; color: #9CA3AF; }
+#btnExport { margin-left: auto; align-self: center; }
+.btn-sm { font-size: 14px; padding: 6px 12px; border-radius: 6px; }
 
 .timeline-list {
   flex: 1;

@@ -187,6 +187,7 @@ VoicePrompt.capabilities = { audio: true };
 |---|---|---|
 | `?fsm=off` | 停用状态机 | 状态直接读 `frame.state`（旧路径） |
 | `?model=off` | 停用视觉模型 | `perception.js` 走规则版 |
+| `?novision=1` | **故障注入**：强制视觉不可用 | 3 秒后转 `FAULT`，大字仍在（验证降级用） |
 | `?t=33000` | 跳到第 33 秒 | 彩排定位用 |
 
 开关是**降级**，不是修复。用完必须在 `DECISIONS.md` 记一笔。
