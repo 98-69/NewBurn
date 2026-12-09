@@ -50,8 +50,19 @@
     events: [],
     lastPromptId: null,
     voiceStatus: 'idle',   /* idle | playing | done | degraded */
-    audioReady: false      /* voice.js 是否已声明具备真实播放能力 */
+    audioReady: false,     /* voice.js 是否已声明具备真实播放能力 */
+    fsmOn: true,           /* ?fsm=off 可回退到「场景直驱」，见下方 USE_FSM */
+    fsmState: 'NORMAL',
+    fsmReason: ''
   };
+
+  /* 特性开关（docs/contracts.md §8）：
+     默认由 src/state.js 决定状态；现场若状态机出问题，加 ?fsm=off 立刻回到
+     「状态直接读场景帧」的老路径，主流程照样能演完。这是降级，不是修复。 */
+  var USE_FSM = (function () {
+    var q = new URLSearchParams(location.search).get('fsm');
+    return q !== 'off' && q !== '0';
+  })();
 
   var el = {};
   var sensorNodes = {};
@@ -107,6 +118,9 @@
 
       if (window.VoicePrompt) {
         window.VoicePrompt.init(promptList);
+        /* 必须显式预热：init() 只登记清单，不建 Audio 对象。
+           漏掉这一步，speak() 会一直以 not-preloaded 降级——有音频也播不出来。 */
+        if (window.VoicePrompt.preload) window.VoicePrompt.preload();
         /* 约定：voice.js 完成阶段 4（真实播放）后声明 capabilities.audio = true，
            界面会自动从「静音 · 待接入」切换到正常的播报状态。 */
         state.audioReady = !!(window.VoicePrompt.capabilities &&
@@ -120,6 +134,15 @@
 
       scene = sceneDoc.scenes[0];
       state.frame = scene.frames[0];
+
+      /* 状态机：全项目唯一能决定 state 的地方 */
+      if (window.ChuranFSM && USE_FSM) {
+        window.ChuranFSM.init();
+        state.fsmOn = true;
+      } else {
+        state.fsmOn = false;
+        console.info('[ui] 状态机未启用（?fsm=off 或 state.js 未加载），状态改为直接读场景帧。');
+      }
 
       buildSensors();
       buildVisionCells();
@@ -303,6 +326,8 @@
     return idx;
   }
 
+  var warnedFrames = {};
+
   function recompute() {
     var idx = frameIndexAt(state.t);
     var prev = state.frameIndex;
@@ -320,7 +345,26 @@
     state.frameIndex = idx;
     state.frame = scene.frames[idx];
 
-    var pid = state.frame.promptId;
+    /* 状态由 src/state.js 决定；?fsm=off 时退回直读场景帧 */
+    var f = state.frame;
+    if (state.fsmOn && window.ChuranFSM) {
+      var r = window.ChuranFSM.ingest({ at: state.t, sensors: f.sensors, vision: f.vision });
+      state.fsmState = r.state;
+      state.fsmReason = r.reason;
+      /* 不一致就报一次，不刷屏，也不改变渲染——测试时要看到它，演示时不许它捣乱 */
+      if (r.state !== f.state && !warnedFrames[f.at]) {
+        warnedFrames[f.at] = true;
+        console.warn('[fsm] 与场景期望不一致 @' + f.at + 'ms：场景写 ' + f.state +
+                     '，状态机判 ' + r.state + '（' + r.reason + '）');
+      }
+    } else {
+      state.fsmState = f.state;
+      state.fsmReason = '';
+    }
+
+    var pid = state.fsmOn && window.ChuranFSM
+      ? window.ChuranFSM.STATE_PROMPT[state.fsmState]
+      : f.promptId;
     if (pid && pid !== state.lastPromptId) {
       state.lastPromptId = pid;
       speak(pid);
@@ -376,6 +420,7 @@
     rafId = null;
     lastTs = 0;
     if (window.VoicePrompt && window.VoicePrompt.resetState) window.VoicePrompt.resetState();
+    if (window.ChuranFSM && state.fsmOn) window.ChuranFSM.reset();
     state.t = 0;
     state.frameIndex = 0;
     state.frame = scene.frames[0];
@@ -384,6 +429,9 @@
     state.events = [];
     state.lastPromptId = null;
     state.voiceStatus = 'idle';
+    state.fsmState = 'NORMAL';
+    state.fsmReason = '';
+    warnedFrames = {};
     render();
   }
 
@@ -412,7 +460,7 @@
   function render() {
     if (!state.frame) return;
     var f = state.frame;
-    var st = f.state;
+    var st = state.fsmState || f.state;
 
     el.app.dataset.state = st;
     el.stateBadge.textContent = STATE_LABEL[st] || st;
@@ -518,6 +566,8 @@
     pause: pause,
     reset: reset,
     render: render,
-    prompts: promptMap
+    prompts: promptMap,
+    fsm: window.ChuranFSM || null,
+    fsmOn: state.fsmOn
   };
 })();
