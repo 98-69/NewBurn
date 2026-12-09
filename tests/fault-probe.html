@@ -7,11 +7,11 @@
   为什么需要它：headless 不驱动 requestAnimationFrame，点不了按钮、播放不走，
   只能通过 __churan.seek(ms) 确定性推进时间，结果可复现（同一用例连跑 3 次必须完全一致）。
 
-  用法：
-    tests/fault-probe.html?dst=index.html&times=0,9000,18000,33000
-    tests/fault-probe.html?dst=index.html%3Fnovision%3D1&times=20000,23000,26000
+  用法（注意 dst 是相对 tests/ 的路径，所以是 ../index.html）：
+    tests/fault-probe.html?dst=../index.html&times=0,9000,18000,33000
+    tests/fault-probe.html?dst=..%2Findex.html%3Fnovision%3D1&times=20000,23000,26000
 
-  输出：<pre id="out"> 里一行 JSON，含每帧的 state / badge / instr / voice / events / bootError。
+  输出：页面顶部的 pre 块里一行 JSON，含每帧的 state / badge / instr / voice / events / bootError。
   实测记录见 docs/fault-injection-20261209.md。
 -->
 <body>
