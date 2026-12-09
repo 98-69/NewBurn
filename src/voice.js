@@ -31,8 +31,9 @@
       el.preload = 'auto';
       el.addEventListener('error', function () {
         state.failed[id] = true;
-        log('音频加载失败', id);
-        emit('voice:degraded', { promptId: id, reason: 'load-error' });
+        /* 预加载失败只记账，不立刻发 degraded：
+           待机时就显示「播报失败」会让观众困惑，正确的降级时机是「真的该播却播不出来」。 */
+        console.warn('[voice] 音频预加载失败，播到时将降级到字幕：', id);
       });
       el.addEventListener('ended', function () {
         if (state.current && state.current.id === id) {

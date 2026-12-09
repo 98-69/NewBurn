@@ -54,7 +54,9 @@
     audioReady: false,     /* voice.js 是否已声明具备真实播放能力 */
     fsmOn: true,           /* ?fsm=off 可回退到「场景直驱」，见下方 USE_FSM */
     fsmState: 'NORMAL',
-    fsmReason: ''
+    fsmReason: '',
+    currentPromptId: null,  /* 当前应显示/播报的 promptId，由状态机决定 */
+    validation: null        /* 启动时契约校验结果 */
   };
 
   /* 特性开关（docs/contracts.md §8）：
@@ -74,6 +76,45 @@
   var el = {};
   var sensorNodes = {};
   var visionCells = {};
+
+  /* ============================================================
+     零、数据校验（契约不是写着好看的）
+     ============================================================ */
+
+  var REQUIRED_PROMPT = ['id', 'state', 'text', 'audio', 'priority', 'repeatSec', 'expireSec'];
+
+  function validateData(prompts, sceneDoc) {
+    var bad = [];
+    var ids = {};
+
+    (prompts || []).forEach(function (p, i) {
+      if (!p || typeof p !== 'object') { bad.push('prompts[' + i + '] 不是对象'); return; }
+      var name = p.id || ('prompts[' + i + ']');
+      REQUIRED_PROMPT.forEach(function (k) {
+        if (p[k] === undefined || p[k] === null || p[k] === '') bad.push(name + ' 缺字段 ' + k);
+      });
+      if (p.state && !STATE_LABEL[p.state]) bad.push(name + ' 的 state 非法：' + p.state);
+      if (p.id) ids[p.id] = true;
+    });
+
+    var frames = (sceneDoc && sceneDoc.scenes && sceneDoc.scenes[0] && sceneDoc.scenes[0].frames) || [];
+    var lastAt = -1;
+    frames.forEach(function (f, i) {
+      if (f.at <= lastAt) bad.push('frames[' + i + '] 的 at 非升序（' + f.at + '）');
+      lastAt = f.at;
+      if (!STATE_LABEL[f.state]) bad.push('frames[' + i + '] 的 state 非法：' + f.state);
+      if (f.promptId && !ids[f.promptId]) bad.push('frames[' + i + '] 引用了不存在的 promptId：' + f.promptId);
+    });
+
+    if (frames.length && frames[0].state !== 'NORMAL') bad.push('首帧必须是 NORMAL，实际 ' + frames[0].state);
+
+    if (bad.length) {
+      console.error('[data] 契约校验失败 ' + bad.length + ' 项（详见 docs/contracts.md）：\n  ' + bad.join('\n  '));
+    } else {
+      console.info('[data] 契约校验通过：' + (prompts || []).length + ' 条指令 / ' + frames.length + ' 帧');
+    }
+    return { ok: bad.length === 0, problems: bad };
+  }
 
   /* ============================================================
      一、启动
@@ -122,6 +163,11 @@
       var sceneDoc = res[1];
 
       promptList.forEach(function (p) { if (p && p.id) promptMap[p.id] = p; });
+
+      /* 契约字段校验：docs/contracts.md §5 说这些字段必填，代码就必须真的盯着。
+         缺字段不会崩，只会静默变差（比如 priority 缺失 → 退化成 0 → 谁都能打断它），
+         这种"看不出来的坏"比直接报错更危险，所以启动时吵一次。 */
+      state.validation = validateData(promptList, sceneDoc);
 
       if (window.VoicePrompt) {
         window.VoicePrompt.init(promptList);
@@ -380,6 +426,7 @@
     var pid = state.fsmOn && window.ChuranFSM
       ? window.ChuranFSM.STATE_PROMPT[state.fsmState]
       : f.promptId;
+    state.currentPromptId = pid || null;
     if (pid && pid !== state.lastPromptId) {
       state.lastPromptId = pid;
       speak(pid);
@@ -429,6 +476,16 @@
     render();
   }
 
+  /* 跳到指定毫秒（彩排定位用；同时也是确定性测试的驱动入口）。
+     不走 rAF，直接推进时间再重算一次，所以结果可复现。 */
+  function seek(ms) {
+    if (!scene) return state.fsmState;
+    state.t = Math.max(0, Math.min(Number(ms) || 0, scene.duration));
+    recompute();
+    render();
+    return state.fsmState;
+  }
+
   function reset() {
     if (!scene) return;
     if (rafId) cancelAnimationFrame(rafId);
@@ -447,6 +504,7 @@
     state.voiceStatus = 'idle';
     state.fsmState = 'NORMAL';
     state.fsmReason = '';
+    state.currentPromptId = null;
     warnedFrames = {};
     render();
   }
@@ -590,8 +648,9 @@
       visionCells[k].classList.toggle('mute', !vis.available);
     });
 
-    /* 右：大字指令 */
-    renderInstruction(f.promptId ? promptMap[f.promptId] : null);
+    /* 右：大字指令。必须用状态机给出的 promptId，不能用场景帧上的。
+       否则转 FAULT 以后徽章写着「故障」，大字却还在喊「马上撤离」——自相矛盾。 */
+    renderInstruction(state.currentPromptId ? promptMap[state.currentPromptId] : null);
 
     /* 语音状态 */
     var v = voiceLabel();
@@ -659,11 +718,14 @@
     play: play,
     pause: pause,
     reset: reset,
+    seek: seek,
     render: render,
     prompts: promptMap,
     exportCSV: exportCSV,
     buildCSV: buildCSV,
     fsm: window.ChuranFSM || null,
-    fsmOn: state.fsmOn
+    get validation() { return state.validation; },
+    /* 用 getter：fsmOn 在 boot() 的异步回调里才会定稿，值拷贝会永远读到初始的 true */
+    get fsmOn() { return state.fsmOn; }
   };
 })();
