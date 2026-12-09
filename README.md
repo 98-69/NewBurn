@@ -39,8 +39,25 @@ docs/TEST_REPORT.md       硬化与测试报告（模板，阶段 5 填）
 docs/DECISIONS.md         决策记录
 docs/demo-script.md       90 秒演示脚本 + 翻车预案 + 彩排清单
 docs/handoff.md           交接包
+docs/role-scenarios/       历史交接材料（S1 阶段，只读，不要改）
 assets/audio/             指令音频（WAV 母版 + MP3）
+
+tests/index.html          测试入口索引：四个入口各测什么、怎么跑
+tests/voice.html          语音模块测试：单条播报 + 三组自动序列
+tests/model.html          感知模型测试：加载 TF.js 模型，选图看分类
+tests/fault-probe.html    自动探针：驱动主界面到指定毫秒并抓 DOM（脚本用）
 ```
+
+## 四个测试页怎么选
+
+| 入口 | 测什么 | 谁点 |
+|---|---|---|
+| `tests.html`（根目录） | 集成层：状态机 15 条断言 + 主流程六项 | 点开自动跑 |
+| `tests/voice.html` | 语音：优先级、打断、重复、过期 | 人点，先解锁声音 |
+| `tests/model.html` | 感知：模型能不能加载、分类对不对 | 人点，先加载模型 |
+| `tests/fault-probe.html` | 自动探针，输出 JSON 给脚本抓 | 机器 |
+
+详细说明见 `tests/index.html`。
 
 ## 网址参数（彩排与排障用）
 

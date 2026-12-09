@@ -43,14 +43,16 @@
 
   <div id="grid" class="grid"></div>
 
-<script src="data/perception/vendor/tf.min.js"></script>
-<script src="src/perception.js"></script>
+<script src="../data/perception/vendor/tf.min.js"></script>
+<script src="../src/perception.js"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var statusEl = $('status'), grid = $('grid');
 
-  Perception.init();
+  /* ⚠️ 模型路径必须显式给：默认值是相对「页面」的 data/perception/...，
+     本页搬到 tests/ 下以后会解析成 tests/data/...，直接 404。 */
+  Perception.init({ modelUrl: '../data/perception/model/tm/model.json' });
 
   $('load').addEventListener('click', function () {
     $('load').disabled = true;
