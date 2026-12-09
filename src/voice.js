@@ -130,4 +130,9 @@
     state.lastPlayedAt = {}; state.firstTriggeredAt = {};
   }
   global.VoicePrompt = { init: init, preload: preload, unlock: unlock, speak: speak, stop: stop, resetState: resetState, _state: state };
+
+  /* 能力声明：界面靠这个位决定显示「静音 · 待接入」还是正常播报状态。
+     音频文件与真实播放都就位了才置 true；换回 stub 版本时必须删掉这一行，
+     否则界面会在没声音时假装一切正常——那比降级更危险。 */
+  global.VoicePrompt.capabilities = { audio: true };
 })(window);
