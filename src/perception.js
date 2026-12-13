@@ -1,20 +1,24 @@
 /* perception.js — 感知与模型模块
  * 契约：docs/perception-contract.md
- * 模式：rule（规则版，不依赖模型）/ model（Teachable Machine 导出的 TF.js 模型）/ fallback
- * 模型文件：data/perception/model/tm/{model.json, weights.bin, metadata.json}
+ * 阈值口径：与 src/state.js 一致（temp ℃ / smoke % obs/m / co ppm / flame 0|1）
+ * 模式：rule（规则版）/ model（TF.js 模型）/ fallback
+ * 模型：data/perception/model/tm/{model.json, weights.bin, metadata.json}
  */
 (function (global) {
   'use strict';
 
+  /* 阈值与 state.js §默认阈值 对齐，2026-12-13 统一 */
   var DEFAULTS = {
-    tempWarn: 240,          // °C
-    smokeWarn: 3.0,
-    smokeDense: 5.0,
-    flameSmallMaxCm: 10,
-    flameMediumMaxCm: 20,
-    flameLargeCm: 30,
-    confMin: 0.50,
+    tempWarn: 40,        // ℃
+    smokeWarn: 0.06,     // % obs/m
+    coWarn: 2,           // ppm
+    confirmTemp: 120,    // ℃
+    evacTemp: 200,       // ℃
+    evacSmoke: 1.0,
+    evacCo: 40,
+    confMin: 0.50,       // 低于此值 → uncertain
     confConfirm: 0.70,
+    confEvac: 0.90,
     modelUrl: 'data/perception/model/tm/model.json',
     imageSize: 224
   };
@@ -133,28 +137,46 @@
     return res;
   }
 
-  /* ---------- 规则版 ---------- */
+  /* ---------- 规则版 ----------
+     只负责「视觉能看见的东西」：火焰传感器、烟雾。
+     温度/CO 的判断归 state.js，这里不重复决策。 */
 
   function rulePredict(frame) {
     var s = (frame && frame.sensors) || {};
     var o = state.opts;
-    var temp = num(s.temp, NaN);
-    var smoke = num(s.smoke, NaN);
-    var height = num(s.flame_height_cm, 0);
 
-    if (!isFinite(temp) || !isFinite(smoke)) {
+    if (!frame || !frame.sensors) {
       return result('uncertain', 0.2, 'rule', 'sensors-missing');
     }
-    if (height > 0) {
-      if (height >= o.flameLargeCm) return result('flame_large', 0.95, 'rule', 'flame_height=' + height + 'cm');
-      if (height >= o.flameMediumMaxCm) return result('flame_spreading', 0.88, 'rule', 'flame_height=' + height + 'cm');
-      if (height >= o.flameSmallMaxCm) return result('flame_medium', 0.82, 'rule', 'flame_height=' + height + 'cm');
-      return result('flame_small', 0.76, 'rule', 'flame_height=' + height + 'cm');
+
+    var flame = num(s.flame, NaN);
+    var smoke = num(s.smoke, NaN);
+    var temp = num(s.temp, NaN);
+    var co = num(s.co, 0);
+
+    if (!isFinite(smoke) && !isFinite(flame) && !isFinite(temp)) {
+      return result('uncertain', 0.2, 'rule', 'sensors-missing');
     }
-    if (smoke >= o.smokeDense) return result('smoke_dense', 0.78, 'rule', 'smoke=' + smoke);
-    if (smoke >= o.smokeWarn && temp >= o.tempWarn) return result('smoke_thin', 0.72, 'rule', 'smoke=' + smoke + ',temp=' + temp);
-    if (smoke >= o.smokeWarn) return result('smoke_thin', 0.58, 'rule', 'smoke=' + smoke);
-    return result('none', 0.85, 'rule', 'temp=' + temp + ',smoke=' + smoke);
+
+    // 火焰传感器 = 1，或高温 + 烟/CO 同时越线
+    if (flame === 1) {
+      return result('flame', 0.85, 'rule', 'flame-sensor=1');
+    }
+    if (isFinite(temp) && temp >= o.evacTemp && (smoke >= o.evacSmoke || co >= o.evacCo)) {
+      return result('flame', 0.80, 'rule', 'temp=' + temp + ',高烟/CO');
+    }
+
+    // 烟雾越线
+    if (isFinite(smoke) && smoke >= o.smokeWarn) {
+      return result('smoke', 0.72, 'rule', 'smoke=' + smoke);
+    }
+
+    // 高温但无烟：视觉上仍是「无火」，温度判断交给状态机
+    if (isFinite(temp) && temp >= o.confirmTemp) {
+      return result('none', 0.6, 'rule', 'temp=' + temp + '，视觉无火');
+    }
+
+    return result('none', 0.85, 'rule', 'smoke=' + smoke + ',flame=' + flame);
   }
 
   /* ---------- 模型版 ---------- */
@@ -164,56 +186,24 @@
     var o = state.opts;
     var size = o.imageSize;
 
-    var out = global.tf.tidy(function () {
-      var raw = global.tf.browser.fromPixels(frame.image);           // [h,w,3] int32
+    var probs = global.tf.tidy(function () {
+      var raw = global.tf.browser.fromPixels(frame.image);
       raw = global.tf.image.resizeBilinear(raw, [size, size]);
-      var input = raw.toFloat().div(127.5).sub(1).expandDims(0);      // [-1,1]
-      var logits = state.model.predict(input);                        // [1,N]
-      var probs = logits.dataSync();
-      return { probs: Array.prototype.slice.call(probs), area: flameArea(raw) };
+      var input = raw.toFloat().div(127.5).sub(1).expandDims(0);
+      return Array.prototype.slice.call(state.model.predict(input).dataSync());
     });
 
     var labels = state.labels;
     var best = 0;
-    for (var i = 1; i < out.probs.length; i++) if (out.probs[i] > out.probs[best]) best = i;
+    for (var i = 1; i < probs.length; i++) if (probs[i] > probs[best]) best = i;
 
     var cls = labels[best] || 'none';
-    var conf = out.probs[best];
-    var label = cls;
-
-    if (cls === 'flame') {
-      label = 'flame';
-    } else if (cls === 'smoke') {
-      label = 'smoke';
-    } else if (cls === 'steam') {
-      label = 'steam';
-    } else {
-      label = 'none';
-    }
+    var conf = probs[best];
 
     if (conf < o.confMin) {
       return result('uncertain', conf, 'model', cls + ' 置信度 ' + (conf * 100).toFixed(0) + '%');
     }
-    return result(label, conf, 'model', cls + ' ' + (conf * 100).toFixed(0) + '%');
-  }
-
-  /* 火焰/烟雾占比：橙黄像素 / 画面 */
-  function flameArea(t) {
-    var data = t.dataSync();
-    var n = data.length / 3;
-    var hit = 0;
-    for (var i = 0; i < data.length; i += 3) {
-      var r = data[i], g = data[i + 1], b = data[i + 2];
-      if (r > 200 && g > 80 && b < 110 && (r - b) > 80) hit++;
-    }
-    return hit / n;
-  }
-
-  function flameLevel(area) {
-    if (area >= 0.30) return 'flame_large';
-    if (area >= 0.20) return 'flame_spreading';
-    if (area >= 0.10) return 'flame_medium';
-    return 'flame_small';
+    return result(cls, conf, 'model', cls + ' ' + (conf * 100).toFixed(0) + '%');
   }
 
   global.Perception = {
@@ -225,6 +215,7 @@
     resetState: resetState,
     getLast: function () { return state.lastResult; },
     getLabels: function () { return state.labels.slice(); },
+    getConfig: function () { return merge(state.opts, {}); },
     _state: state
   };
 })(window);
