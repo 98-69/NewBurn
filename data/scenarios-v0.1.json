@@ -1,6 +1,6 @@
 {
   "version": "0.1",
-  "note": "帧格式为界面自用格式，state 取值遵循 docs/contracts.md 第 2 节（NORMAL / WARNING / CONFIRM / EVAC / FAULT），promptId 引用 data/prompts.json。scenes 里可选 promptByState：状态机（src/state.js）的 STATE_PROMPT 是单场景写死的，多场景时由场景自己声明映射，未声明则回落到状态机那张表。",
+  "note": "irTemp 为热成像热点温度（℃，示意-待核），阈值归 state.js（50/120/200/45），缺省按 0 不触发。帧格式为界面自用格式，state 取值遵循 docs/contracts.md 第 2 节（NORMAL / WARNING / CONFIRM / EVAC / FAULT），promptId 引用 data/prompts.json。scenes 里可选 promptByState：状态机（src/state.js）的 STATE_PROMPT 是单场景写死的，多场景时由场景自己声明映射，未声明则回落到状态机那张表。",
   "scenes": [
     {
       "id": "kitchen_oil",
@@ -12,7 +12,7 @@
           "at": 0,
           "state": "NORMAL",
           "promptId": null,
-          "sensors": { "temp": 24.1, "smoke": 0.02, "co": 0, "flame": 0 },
+          "sensors": { "temp": 24.1, "smoke": 0.02, "co": 0, "flame": 0, "irTemp": 25.0 },
           "vision": { "available": true, "label": "none", "confidence": 0.0, "latency": 118 },
           "event": { "level": "normal", "text": "系统待机，传感器自检通过" }
         },
@@ -20,7 +20,7 @@
           "at": 5000,
           "state": "NORMAL",
           "promptId": null,
-          "sensors": { "temp": 26.4, "smoke": 0.03, "co": 0, "flame": 0 },
+          "sensors": { "temp": 26.4, "smoke": 0.03, "co": 0, "flame": 0, "irTemp": 27.6 },
           "vision": { "available": true, "label": "none", "confidence": 0.0, "latency": 121 },
           "event": null
         },
@@ -28,7 +28,7 @@
           "at": 9000,
           "state": "WARNING",
           "promptId": "warn_oil",
-          "sensors": { "temp": 41.8, "smoke": 0.06, "co": 2, "flame": 0 },
+          "sensors": { "temp": 41.8, "smoke": 0.06, "co": 2, "flame": 0, "irTemp": 46.5 },
           "vision": { "available": true, "label": "smoke", "confidence": 0.41, "latency": 134 },
           "event": { "level": "warn", "text": "灶台温升 3.1℃/s，超过阈值" }
         },
@@ -36,7 +36,7 @@
           "at": 14000,
           "state": "WARNING",
           "promptId": "warn_oil",
-          "sensors": { "temp": 78.2, "smoke": 0.14, "co": 6, "flame": 0 },
+          "sensors": { "temp": 78.2, "smoke": 0.14, "co": 6, "flame": 0, "irTemp": 85.0 },
           "vision": { "available": true, "label": "smoke", "confidence": 0.63, "latency": 127 },
           "event": { "level": "warn", "text": "上方烟雾浓度持续上升" }
         },
@@ -44,7 +44,7 @@
           "at": 18000,
           "state": "CONFIRM",
           "promptId": "confirm_oil",
-          "sensors": { "temp": 126.5, "smoke": 0.31, "co": 11, "flame": 1 },
+          "sensors": { "temp": 126.5, "smoke": 0.31, "co": 11, "flame": 1, "irTemp": 138.0 },
           "vision": { "available": true, "label": "flame", "confidence": 0.86, "latency": 142 },
           "event": { "level": "confirm", "text": "视觉确认：灶台区域明火" }
         },
@@ -52,7 +52,7 @@
           "at": 26000,
           "state": "CONFIRM",
           "promptId": "confirm_oil",
-          "sensors": { "temp": 148.0, "smoke": 0.52, "co": 18, "flame": 1 },
+          "sensors": { "temp": 148.0, "smoke": 0.52, "co": 18, "flame": 1, "irTemp": 160.0 },
           "vision": { "available": true, "label": "flame", "confidence": 0.91, "latency": 139 },
           "event": { "level": "confirm", "text": "温升未回落，指令保持" }
         },
@@ -60,7 +60,7 @@
           "at": 33000,
           "state": "EVAC",
           "promptId": "evac_now",
-          "sensors": { "temp": 236.4, "smoke": 1.12, "co": 46, "flame": 1 },
+          "sensors": { "temp": 236.4, "smoke": 1.12, "co": 46, "flame": 1, "irTemp": 252.0 },
           "vision": { "available": true, "label": "flame", "confidence": 0.94, "latency": 151 },
           "event": { "level": "evac", "text": "火势扩大，判定已无法自行处置" }
         },
@@ -68,7 +68,7 @@
           "at": 40000,
           "state": "EVAC",
           "promptId": "evac_now",
-          "sensors": { "temp": 268.0, "smoke": 1.6, "co": 63, "flame": 1 },
+          "sensors": { "temp": 268.0, "smoke": 1.6, "co": 63, "flame": 1, "irTemp": 290.0 },
           "vision": { "available": true, "label": "flame", "confidence": 0.96, "latency": 148 },
           "event": null
         }
@@ -93,7 +93,7 @@
           "at": 0,
           "state": "NORMAL",
           "promptId": null,
-          "sensors": { "temp": 31.2, "smoke": 0.01, "co": 0, "flame": 0 },
+          "sensors": { "temp": 31.2, "smoke": 0.01, "co": 0, "flame": 0, "irTemp": 32.0 },
           "vision": { "available": true, "label": "none", "confidence": 0.0, "latency": 116 },
           "event": { "level": "normal", "text": "充电宝在充电，温度正常" }
         },
@@ -101,7 +101,7 @@
           "at": 5000,
           "state": "NORMAL",
           "promptId": null,
-          "sensors": { "temp": 34.5, "smoke": 0.02, "co": 0, "flame": 0 },
+          "sensors": { "temp": 34.5, "smoke": 0.02, "co": 0, "flame": 0, "irTemp": 35.8 },
           "vision": { "available": true, "label": "none", "confidence": 0.0, "latency": 120 },
           "event": null
         },
@@ -109,7 +109,7 @@
           "at": 9000,
           "state": "WARNING",
           "promptId": "pb_warn",
-          "sensors": { "temp": 52.0, "smoke": 0.04, "co": 1, "flame": 0 },
+          "sensors": { "temp": 52.0, "smoke": 0.04, "co": 1, "flame": 0, "irTemp": 56.0 },
           "vision": { "available": true, "label": "none", "confidence": 0.0, "latency": 129 },
           "event": { "level": "warn", "text": "电池表面温度超过 50℃，仍在充电" }
         },
@@ -117,7 +117,7 @@
           "at": 14000,
           "state": "WARNING",
           "promptId": "pb_warn",
-          "sensors": { "temp": 88.0, "smoke": 0.09, "co": 3, "flame": 0 },
+          "sensors": { "temp": 88.0, "smoke": 0.09, "co": 3, "flame": 0, "irTemp": 95.0 },
           "vision": { "available": true, "label": "smoke", "confidence": 0.47, "latency": 137 },
           "event": { "level": "warn", "text": "外壳发烫变形，检测到轻微异味" }
         },
@@ -125,7 +125,7 @@
           "at": 18000,
           "state": "CONFIRM",
           "promptId": "pb_confirm",
-          "sensors": { "temp": 132.0, "smoke": 0.22, "co": 8, "flame": 0 },
+          "sensors": { "temp": 132.0, "smoke": 0.22, "co": 8, "flame": 0, "irTemp": 142.0 },
           "vision": { "available": true, "label": "smoke", "confidence": 0.84, "latency": 145 },
           "event": { "level": "confirm", "text": "鼓包并持续冒白烟，判定电芯热失控" }
         },
@@ -133,7 +133,7 @@
           "at": 26000,
           "state": "CONFIRM",
           "promptId": "pb_confirm",
-          "sensors": { "temp": 178.0, "smoke": 0.55, "co": 16, "flame": 0 },
+          "sensors": { "temp": 178.0, "smoke": 0.55, "co": 16, "flame": 0, "irTemp": 190.0 },
           "vision": { "available": true, "label": "smoke", "confidence": 0.90, "latency": 141 },
           "event": { "level": "confirm", "text": "白烟加浓，尚未见明火" }
         },
@@ -141,7 +141,7 @@
           "at": 33000,
           "state": "EVAC",
           "promptId": "pb_evac",
-          "sensors": { "temp": 305.0, "smoke": 1.35, "co": 48, "flame": 1 },
+          "sensors": { "temp": 305.0, "smoke": 1.35, "co": 48, "flame": 1, "irTemp": 322.0 },
           "vision": { "available": true, "label": "flame", "confidence": 0.93, "latency": 158 },
           "event": { "level": "evac", "text": "喷火并释放刺激性烟气，判定无法自行处置" }
         },
@@ -149,7 +149,7 @@
           "at": 40000,
           "state": "EVAC",
           "promptId": "pb_evac",
-          "sensors": { "temp": 380.0, "smoke": 1.80, "co": 62, "flame": 1 },
+          "sensors": { "temp": 380.0, "smoke": 1.80, "co": 62, "flame": 1, "irTemp": 402.0 },
           "vision": { "available": true, "label": "flame", "confidence": 0.96, "latency": 152 },
           "event": null
         }

@@ -318,7 +318,9 @@ html, body {
   border-top: 1px solid #E5E7EB;
   padding: 16px 40px;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  /* 列数随场景传感器数量自适应：默认 4 张卡 → 4 列；场景追加 irTemp 等通道 → 等分 */
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   gap: 16px;
 }
 

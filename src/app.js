@@ -18,7 +18,9 @@
   var MAX_EVENTS = 5;
 
   /* 四张传感器卡的默认展示配置（纯展示，不属于数据）。
-     场景可在 scenarios 里用 sensorMeta 覆盖单项，例如充电宝把「灶台温度」改成「电池温度」、量程提到 400。 */
+     场景可在 scenarios 里用 sensorMeta 覆盖单项，例如充电宝把「灶台温度」改成「电池温度」、量程提到 400。
+     也可在 sensorMeta 里追加默认四张卡之外的传感器（如热成像 irTemp），必须声明 unit 与 max；
+     不声明就不显示——默认界面保持四张卡，不改变现有演示口径。 */
   var DEFAULT_SENSOR_META = [
     { key: 'temp',  name: '灶台温度',   unit: '℃',      max: 320, digits: 1 },
     { key: 'smoke', name: '烟雾浓度',   unit: '% obs/m', max: 2,   digits: 2 },
@@ -28,7 +30,7 @@
 
   function resolveSensorMeta(sc) {
     var over = (sc && sc.sensorMeta) || {};
-    return DEFAULT_SENSOR_META.map(function (m) {
+    var list = DEFAULT_SENSOR_META.map(function (m) {
       var o = over[m.key] || {};
       return {
         key: m.key,
@@ -39,6 +41,21 @@
         binary: !!m.binary
       };
     });
+    /* 追加项：sensorMeta 里出现、默认表里没有的 key（例如 irTemp） */
+    Object.keys(over).forEach(function (k) {
+      if (list.some(function (m) { return m.key === k; })) return;
+      var o = over[k] || {};
+      if (o.unit === undefined || o.max == null) return;
+      list.push({
+        key: k,
+        name: o.name || k,
+        unit: o.unit,
+        max: o.max,
+        digits: o.digits != null ? o.digits : 0,
+        binary: false
+      });
+    });
+    return list;
   }
 
   /* docs/contracts.md 第 2 节 */
@@ -711,6 +728,7 @@
     state.sensorMeta.forEach(function (m) {
       var n = sensorNodes[m.key];
       var v = f.sensors[m.key];
+      if (v === undefined || v === null) v = 0;   /* 追加通道在旧帧里可能缺省 */
       if (m.binary) {
         n.val.textContent = v ? '有' : '无';
         n.fill.style.width = v ? '100%' : '0%';

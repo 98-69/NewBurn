@@ -170,6 +170,33 @@
     var want = { WARNING: 'warn_oil', CONFIRM: 'confirm_oil', EVAC: 'evac_now', FAULT: 'fault_sys' };
     var mapOk = Object.keys(want).every(function (k) { return map[k] === want[k]; });
     caseRow('状态→promptId 映射一致', '对照 data/prompts.json', '一致', mapOk ? '一致' : '不一致');
+
+    /* 6. 热成像通道 irTemp：三档阈值（warn 50 / confirm 120 / evac 200） */
+    ChuranFSM.init();
+    var r6 = ChuranFSM.ingest({ at: 1000, sensors: { temp: 24, smoke: 0.02, co: 0, flame: 0, irTemp: 52 }, vision: { available: true, label: 'none', confidence: 0 } });
+    caseRow('热成像热点越线 → WARNING', 'irTemp=52（warn 50），其余三路正常', 'WARNING', r6.state, '原因：' + r6.reason);
+
+    ChuranFSM.init();
+    var r7 = ChuranFSM.ingest({ at: 1000, sensors: { temp: 24, smoke: 0.02, co: 0, flame: 0, irTemp: 125 }, vision: { available: true, label: 'none', confidence: 0 } });
+    caseRow('热成像高温 → CONFIRM', 'irTemp=125（confirm 120）', 'CONFIRM', r7.state, '逐级：' + r7.steps.map(function (s) { return s.to; }).join('→'));
+
+    ChuranFSM.init();
+    var r8 = ChuranFSM.ingest({ at: 1000, sensors: { temp: 24, smoke: 1.1, co: 0, flame: 0, irTemp: 210 }, vision: { available: true, label: 'none', confidence: 0 } });
+    caseRow('热成像高温 + 烟 → EVAC', 'temp=24 但 irTemp=210、smoke=1.1', 'EVAC', r8.state, '高温由 irTemp 给出');
+
+    /* 7. 热成像回落滞回：irTemp 不降到 45 以下不降级，降级同样要过三关 */
+    ChuranFSM.init();
+    ChuranFSM.ingest({ at: 1000, sensors: { temp: 24, smoke: 0.02, co: 0, flame: 0, irTemp: 130 }, vision: { available: true, label: 'none', confidence: 0 } });
+    var r9 = ChuranFSM.ingest({ at: 12000, sensors: { temp: 24, smoke: 0.02, co: 0, flame: 0, irTemp: 48 }, vision: { available: true, label: 'none', confidence: 0 } });
+    caseRow('热成像未回落不降级', 'irTemp 130 → 48（回落线 45）', 'CONFIRM', r9.state, '其余三路已回落，仍保持');
+    ChuranFSM.ingest({ at: 13000, sensors: { temp: 24, smoke: 0.02, co: 0, flame: 0, irTemp: 40 }, vision: { available: true, label: 'none', confidence: 0 } });
+    var r10 = ChuranFSM.ingest({ at: 21500, sensors: { temp: 24, smoke: 0.02, co: 0, flame: 0, irTemp: 40 }, vision: { available: true, label: 'none', confidence: 0 } });
+    caseRow('热成像全回落 + 观察窗满 → NORMAL', 'irTemp=40 保持 8.5s', 'NORMAL', r10.state, '降级三关：四路全回落 / 8s / 2s');
+
+    /* 8. 缺省 irTemp 不改变旧行为（向后兼容） */
+    ChuranFSM.init();
+    var r11 = ChuranFSM.ingest({ at: 1000, sensors: { temp: 24, smoke: 0.02, co: 0, flame: 0 }, vision: { available: true, label: 'none', confidence: 0 } });
+    caseRow('缺省 irTemp 按 0 处理', '旧帧不带 irTemp', 'NORMAL', r11.state, '不触发任何热成像阈值');
   }
 
   /* ---------------- 三、主流程六项 ---------------- */
