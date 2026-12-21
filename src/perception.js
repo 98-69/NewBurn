@@ -1,10 +1,9 @@
 /* perception.js — 感知与模型模块
  * 契约：docs/perception-contract.md
- * 阈值口径：与 src/state.js 一致（temp ℃ / smoke % obs/m / co ppm / flame 0|1 / irTemp ℃）
+ * 阈值口径：与 src/state.js 一致（temp ℃ / smoke % obs/m / co ppm / flame 0|1）
  * 模式：rule（规则版）/ model（TF.js 模型）/ fallback
  * 模型：data/perception/model/tm/{model.json, weights.bin, metadata.json}
- * 注意：热成像热点温度 sensors.irTemp 的判定阈值只在 state.js（warn/confirm/evac/recover.irTemp），
- *       本文件不重复定义，避免回到「两套阈值并存」。 */
+ */
 (function (global) {
   'use strict';
 
