@@ -18,7 +18,7 @@
   var MAX_EVENTS = 5;
 
   /* 四张传感器卡的默认展示配置（纯展示，不属于数据）。
-     场景可在 scenarios 里用 sensorMeta 覆盖单项，例如充电宝把「灶台温度」改成「电池温度」、量程提到 400。 */
+     场景可在 scenarios 里用 sensorMeta 覆盖单项（名称、量程）。 */
   var DEFAULT_SENSOR_META = [
     { key: 'temp',  name: '灶台温度',   unit: '℃',      max: 320, digits: 1 },
     { key: 'smoke', name: '烟雾浓度',   unit: '% obs/m', max: 2,   digits: 2 },
