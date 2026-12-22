@@ -1,6 +1,6 @@
 # 感知契约 v1.0 · 视觉段（frame / predict）
 
-> 状态：v1.0，2026-12-13（2026-12-16 补可选字段 `sensors.irTemp`，阈值只归 `state.js`）。**阈值已与 `src/state.js` 统一**（原 240℃ / 3.0 的口径作废）。
+> 状态：v1.0，2026-12-13。**阈值已与 `src/state.js` 统一**（原 240℃ / 3.0 的口径作废）。
 > 对接人：集成（frame 字段、状态映射）、场景与验证（标签定义）。
 
 ## 1. frame 对象（predict 的入参）
@@ -12,7 +12,6 @@
 | sensors.smoke | number | 是 | 烟雾 | % obs/m |
 | sensors.co | number | 否 | 一氧化碳 | ppm |
 | sensors.flame | number | 是 | 火焰传感器 | 0 / 1 |
-| sensors.irTemp | number | 否 | 热成像区域最高温（热点温度）；缺省按 0 处理 | ℃ |
 | image | HTMLVideoElement / HTMLImageElement / Canvas | 否 | 摄像头或视频帧；规则模式可忽略 | — |
 
 量纲与 `data/scenarios-v0.1.json` 完全一致，感知不再另起一套。
@@ -43,13 +42,12 @@
 
 | 级别 | 条件 |
 |---|---|
-| WARNING | temp ≥ 40℃ 或 smoke ≥ 0.06 或 co ≥ 2ppm 或 irTemp ≥ 50℃ 或 视觉 smoke |
-| CONFIRM | flame 传感器 = 1 或 视觉 flame 且 conf ≥ 0.70 或 temp ≥ 120℃ 或 irTemp ≥ 120℃ |
-| EVAC | 视觉 flame 且 conf ≥ 0.90 且（temp ≥ 200℃ 或 irTemp ≥ 200℃）；或（temp ≥ 200℃ 或 irTemp ≥ 200℃）且（smoke ≥ 1.0 或 co ≥ 40） |
-| 回落 | temp < 35℃ 且 smoke < 0.04 且 co < 1 且 irTemp < 45℃ |
+| WARNING | temp ≥ 40℃ 或 smoke ≥ 0.06 或 co ≥ 2ppm 或 视觉 smoke |
+| CONFIRM | flame 传感器 = 1 或 视觉 flame 且 conf ≥ 0.70 或 temp ≥ 120℃ |
+| EVAC | 视觉 flame 且 conf ≥ 0.90 且 temp ≥ 200℃；或 temp ≥ 200℃ 且（smoke ≥ 1.0 或 co ≥ 40） |
+| 回落 | temp < 35℃ 且 smoke < 0.04 且 co < 1 |
 
-感知侧只用**视觉相关**的那几条；温度/CO/热成像的判定归 `state.js`，不重复决策。
-`irTemp` 阈值只在 `src/state.js` 的 DEFAULTS 定义，`src/perception.js` 不另存一份（避免回到两套阈值并存）。
+感知侧只用**视觉相关**的那几条；温度/CO 的判定归 `state.js`，不重复决策。
 
 ## 5. 模式与降级
 
@@ -73,14 +71,13 @@
 
 ## 7. 验证结果（2026-12-13）
 
-用规则版跑 `data/scenarios-v0.1.json` 全部 16 帧，与场景表期望的 vision.label 对比：
+用规则版跑 `data/scenarios-v0.1.json` 全部 8 帧，与场景表期望的 vision.label 对比：
 
 | 场景 | 帧数 | 一致 |
 |---|---|---|
 | kitchen_oil | 8 | 8/8 |
-| powerbank | 8 | 8/8 |
 
-**16/16 一致，0 例外。**
+**8/8 一致，0 例外。**（2026-12-19 第二场景已撤，原 16 帧中 powerbank 8 帧删除）
 
 ## 8. 已知限制
 

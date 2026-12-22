@@ -20,19 +20,19 @@
   'use strict';
 
   /* ---------- 默认阈值 ----------
-     对齐 data/scenarios-v0.1.json 的量纲（temp ℃、smoke % obs/m、co ppm、irTemp ℃）。
-     本文件是**唯一阈值表**：2026-12-13 已与 src/perception.js 统一为 40℃ / 0.06 / 2ppm
-     （原 240℃ / 3.0 的口径作废，见 docs/perception-contract.md §4）。
-     irTemp = 热成像区域最高温（热点温度），可选字段；缺省按 0 处理，不触发任何阈值。 */
+     对齐 data/scenarios-v0.1.json 的量纲（temp ℃、smoke % obs/m、co ppm）。
+     ⚠️ 与 src/perception.js 的 DEFAULTS（tempWarn 240、smokeWarn 3.0）不一致，
+        已在 docs/contracts.md §7「已知冲突」登记，等感知确认后统一。
+        在统一之前，以本文件的阈值为准，因为场景数据是按这一档造的。 */
   var DEFAULTS = {
     /* 预警：任一条件成立 */
-    warn: { temp: 40, smoke: 0.06, co: 2, irTemp: 50, visionLabel: 'smoke' },
+    warn: { temp: 40, smoke: 0.06, co: 2, visionLabel: 'smoke' },
     /* 确认：明火已存在 */
-    confirm: { temp: 120, irTemp: 120, visionConf: 0.70, flameSensor: true },
-    /* 撤离：视觉高置信 + 高温，两个都要；高温可由 temp 或 irTemp 任一路给出 */
-    evac: { temp: 200, irTemp: 200, visionConf: 0.90, smoke: 1.0, co: 40 },
-    /* 降级：全部低于回落线，且持续 downgradeHoldMs（irTemp 留 5℃ 滞回） */
-    recover: { temp: 35, smoke: 0.04, co: 1, irTemp: 45 },
+    confirm: { temp: 120, visionConf: 0.70, flameSensor: true },
+    /* 撤离：视觉高置信 + 高温，两个都要 */
+    evac: { temp: 200, visionConf: 0.90, smoke: 1.0, co: 40 },
+    /* 降级：全部低于回落线，且持续 downgradeHoldMs */
+    recover: { temp: 35, smoke: 0.04, co: 1 },
     downgradeHoldMs: 8000,
     /* 每级至少停留时间，防锯齿 */
     minDwellMs: 2000,
@@ -126,14 +126,11 @@
     var smoke = num(s.smoke, 0);
     var co = num(s.co, 0);
     var flame = num(s.flame, 0);
-    var irTemp = num(s.irTemp, 0);   /* 热成像热点温度；缺省 0，不触发阈值 */
-    var hot = temp >= cfg.evac.temp || irTemp >= cfg.evac.irTemp;
 
     /* 撤离：视觉高置信确认明火 且 温度已越过撤离线；
-       或传感器两路同时越线（视觉失效时的兜底）。
-       高温可由 temp 或 irTemp 任一路给出。 */
-    var evacByVision = visOK && visLabel === 'flame' && conf >= cfg.evac.visionConf && hot;
-    var evacBySensor = hot && (smoke >= cfg.evac.smoke || co >= cfg.evac.co);
+       或传感器两路同时越线（视觉失效时的兜底）。 */
+    var evacByVision = visOK && visLabel === 'flame' && conf >= cfg.evac.visionConf && temp >= cfg.evac.temp;
+    var evacBySensor = temp >= cfg.evac.temp && (smoke >= cfg.evac.smoke || co >= cfg.evac.co);
     if (evacByVision || evacBySensor) {
       return { target: 'EVAC', reason: evacByVision ? 'vision-flame+高温' : 'sensor-高温+烟/co' };
     }
@@ -142,13 +139,8 @@
     var confirmBySensor = cfg.confirm.flameSensor && flame === 1;
     var confirmByVision = visOK && visLabel === 'flame' && conf >= cfg.confirm.visionConf;
     var confirmByTemp = temp >= cfg.confirm.temp;
-    var confirmByIr = irTemp >= cfg.confirm.irTemp;
-    if (confirmBySensor || confirmByVision || confirmByTemp || confirmByIr) {
-      return {
-        target: 'CONFIRM',
-        reason: confirmBySensor ? '火焰传感器'
-          : (confirmByVision ? '视觉明火' : (confirmByTemp ? '高温' : '热成像高温'))
-      };
+    if (confirmBySensor || confirmByVision || confirmByTemp) {
+      return { target: 'CONFIRM', reason: confirmBySensor ? '火焰传感器' : (confirmByVision ? '视觉明火' : '高温') };
     }
 
     /* 预警：任一路超线 */
@@ -156,7 +148,6 @@
     if (temp >= cfg.warn.temp) { warn = true; why = '温度'; }
     else if (smoke >= cfg.warn.smoke) { warn = true; why = '烟雾'; }
     else if (co >= cfg.warn.co) { warn = true; why = 'co'; }
-    else if (irTemp >= cfg.warn.irTemp) { warn = true; why = '热成像'; }
     else if (visOK && visLabel === cfg.warn.visionLabel) { warn = true; why = '视觉烟雾'; }
     if (warn) return { target: 'WARNING', reason: why };
 
@@ -192,15 +183,14 @@
     var ev = evaluate(sensors, vision);
     var target = ev.target;
 
-    /* 降级需同时满足三关：① 四路全部回落；② 观察窗够长；③ 本级已停留够久。
+    /* 降级需同时满足两关：① 三级全部回落；② 观察窗够长；③ 本级已停留够久。
        升级不加任何延迟——报警晚一拍就是安全问题，宁可快也不能慢。 */
     var wantDown = RANK[target] < RANK[cur];
     if (wantDown) {
       var fullyRecovered =
         num(sensors.temp, 0) < cfg.recover.temp &&
         num(sensors.smoke, 0) < cfg.recover.smoke &&
-        num(sensors.co, 0) < cfg.recover.co &&
-        num(sensors.irTemp, 0) < cfg.recover.irTemp;
+        num(sensors.co, 0) < cfg.recover.co;
       if (!fullyRecovered) {
         rt.recoverSince = 0;
         return { state: cur, steps: steps, reason: '单路回落但未全回落，保持' + cur };
@@ -263,7 +253,7 @@
 
   /**
    * 喂一帧。
-   * @param {Object} input { at?, sensors:{temp,smoke,co,flame,irTemp?}, vision:{available,label,confidence} }
+   * @param {Object} input { at?, sensors:{temp,smoke,co,flame}, vision:{available,label,confidence} }
    * @returns {{state:string, prev:string, changed:boolean, promptId:string|null, reason:string, steps:Array}}
    */
   function ingest(input) {

@@ -34,11 +34,11 @@
 
 | 从 | 到 | 条件 |
 |---|---|---|
-| NORMAL | WARNING | 温度 ≥40℃ ／ 烟雾 ≥0.06 ／ CO ≥2ppm ／ 热成像热点 ≥50℃ ／ 视觉判 `smoke` |
-| WARNING | CONFIRM | 火焰传感器 =1 ／ 视觉 `flame` conf ≥0.70 ／ 温度 ≥120℃ ／ 热成像热点 ≥120℃ |
-| WARNING | NORMAL | 四路全回落（<35℃、<0.04、<1ppm、热成像 <45℃）且持续 8s |
-| CONFIRM | EVAC | 视觉 `flame` conf ≥0.90 **且**（温度 ≥200℃ 或 热成像热点 ≥200℃）；或（温度 ≥200℃ 或 热成像热点 ≥200℃）且（烟雾 ≥1.0 或 CO ≥40） |
-| CONFIRM | WARNING | 四路全回落且持续 8s |
+| NORMAL | WARNING | 温度 ≥40℃ ／ 烟雾 ≥0.06 ／ CO ≥2ppm ／ 视觉判 `smoke` |
+| WARNING | CONFIRM | 火焰传感器 =1 ／ 视觉 `flame` conf ≥0.70 ／ 温度 ≥120℃ |
+| WARNING | NORMAL | 三路全回落（<35℃、<0.04、<1ppm）且持续 8s |
+| CONFIRM | EVAC | 视觉 `flame` conf ≥0.90 **且** 温度 ≥200℃；或温度 ≥200℃ 且（烟雾 ≥1.0 或 CO ≥40） |
+| CONFIRM | WARNING | 三路全回落且持续 8s |
 | 任意 | FAULT | 视觉 `available=false` 持续 ≥3s |
 | FAULT | NORMAL | **仅人工 `reset()`**，不自动恢复 |
 | EVAC | — | 不回落（安全单向阀） |
@@ -46,7 +46,7 @@
 三条实现规则：
 
 1. **升级逐级推进**：即使一帧就满足 EVAC 条件，也必须留下 `NORMAL→WARNING→CONFIRM→EVAC` 四条轨迹，不允许跳级。
-2. **降级要过三关**：四路全回落 → 观察窗 8s → 本级停留 2s。缺一关就不降，防锯齿。
+2. **降级要过三关**：三路全回落 → 观察窗 8s → 本级停留 2s。缺一关就不降，防锯齿。
 3. **升级零延迟**：报警晚一拍就是安全问题，升级路径不加任何时间门槛。
 
 ---
@@ -64,7 +64,6 @@
 | `sensors.smoke` | number | % obs/m | 是 | 烟雾遮光率 | 感知与模型 |
 | `sensors.co` | number | ppm | 是 | 一氧化碳浓度 | 感知与模型 |
 | `sensors.flame` | 0 \| 1 | — | 是 | 火焰传感器，二值 | 感知与模型 |
-| `sensors.irTemp` | number | ℃ | 否 | 热成像区域最高温（热点温度）；缺省按 0 处理，不触发任何阈值 | 感知与模型 |
 | `vision.available` | boolean | — | 是 | 视觉链路是否可用 | 感知与模型 |
 | `vision.label` | string | — | 是 | `none` / `smoke` / `steam` / `flame` / `uncertain` | 感知与模型 |
 | `vision.confidence` | number | 0–1 | 是 | 置信度，两位小数 | 感知与模型 |
@@ -199,8 +198,8 @@ VoicePrompt.capabilities = { audio: true };
 
 | # | 冲突 | 双方 | 现状 | 处理 |
 |---|---|---|---|---|
-| 1 | 阈值量纲不一致 | `src/perception.js` 用 tempWarn 240℃ / smokeWarn 3.0；`src/state.js` 用 40℃ / 0.06 | **已解决（2026-12-13）**：两处统一为 40℃ / 0.06 / 2ppm（`docs/perception-contract.md` §4） | 以 `state.js` DEFAULTS 为唯一阈值表；新增阈值（含 `irTemp`）只加 `state.js`，`perception.js` 不重复定义 |
-| 2 | 烟雾单位 | `% obs/m`（场景）vs 无量纲阈值（感知） | **已解决（2026-12-13）**：统一为 `% obs/m` | 同上，阈值口径以 `state.js` 为准 |
+| 1 | 阈值量纲不一致 | `src/perception.js` 用 tempWarn 240℃ / smokeWarn 3.0；`src/state.js` 用 40℃ / 0.06 | **两套都在跑** | 场景数据按 40℃ 这一档造，暂以 `state.js` 为准；等感知与模型给出权威口径 |
+| 2 | 烟雾单位 | `% obs/m`（场景）vs 无量纲阈值（感知） | 未统一 | 同上，需一次面对面 20 分钟定掉 |
 | 3 | 状态数是 4 还是 5 | 说明书说"4 个状态"；实际有 FAULT | FAULT 只在故障时出现，不参与场景推进 | 已记 `DECISIONS.md`，答辩时按"四状态 + 一个故障态"讲 |
 | 4 | 说明书的目录结构 | `/src /js /data /model /assets /docs` vs 实际 `src/ data/ docs/ assets/ scenarios/ tests/ tools/` | 以实际为准 | 已记 `DECISIONS.md`，不再追改 |
 
@@ -214,7 +213,7 @@ VoicePrompt.capabilities = { audio: true };
 - [x] 集成：state.js 怎么通知语音？→ 不直接调，由 `app.js` 读 `STATE_PROMPT` 后调 `speak()`
 - [x] 前端：字幕与音频同步方式？→ 整句同步，同源触发，不设毫秒指标
 - [ ] 验证：5 条文案的安全审查回执（`confirm_oil` 已定稿，仍缺正式签字）
-- [x] 感知：阈值口径（见 §7 第 1、2 条）→ 2026-12-13 统一为 40℃ / 0.06 / 2ppm，以 `state.js` 为唯一阈值表
+- [ ] 感知：阈值口径（见 §7 第 1、2 条）
 - [ ] 集成：CSV 的列定义（`source` 列怎么分 scenario / fsm）
 
 ---
@@ -227,7 +226,6 @@ VoicePrompt.capabilities = { audio: true };
 | 2026-12-01 | 前端回执：整句同步、三个事件、能力位约定 | 界面与可视化 |
 | 2026-12-03 | 五条文案定稿；`CONFIRM` 语义为「火已确认、进入初期处置」 | 集成 + 语音 |
 | 2026-12-09 | 扩为四结构契约；补 state 转移表、frame、scenario、event；登记 §7 四条冲突 | 集成与节奏 |
-| 2026-12-16 | 新增 `sensors.irTemp`（热成像热点温度，可选）与四档阈值（50/120/200/45℃）；§7 第 1、2 条标记已解决 | 集成与节奏 |
 
 ### 9.1 历史备注（原文保留）
 
