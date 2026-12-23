@@ -1,20 +1,23 @@
 /* ============================================================
    初燃 · 界面与可视化（P0 演示屏）
-   固定 1920×1080，不使用 rem / 媒体查询，保证投影一模一样
+   设计稿固定 1920×1080；整屏由 #app 为单位等比缩放，
+   任何分辨率下都撑满屏幕（由 app.js 的 fitToWindow 计算比例）
    布局：左=事件时间线(竖) / 中=视觉 / 右=大字指令 / 底=传感器(横)
    ============================================================ */
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 html, body {
-  width: 1920px;
-  height: 1080px;
+  width: 100%;
+  height: 100%;
   overflow: hidden;
-  background: #F7F8FA;
+  background: #FFFFFF;   /* 屏幕比例不是 16:9 时，多出的边与顶/底白色区融合 */
   font-family: "Source Han Sans SC", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
   color: #1F2328;
   -webkit-font-smoothing: antialiased;
 }
+
+body { position: relative; }
 
 /* ---------- 状态色板 ----------
    取值遵循 docs/contracts.md 第 2 节。红色只用于「撤离」。 */
@@ -25,8 +28,13 @@ html, body {
 .app[data-state="FAULT"]   { --c: #374151; --panel: #E5E7EB; --panel-ink: #374151; --panel-dim: #6B7280; }
 
 .app {
+  position: absolute;
+  left: 50%;
+  top: 50%;
   width: 1920px;
   height: 1080px;
+  transform-origin: center center;
+  transform: translate(-50%, -50%) scale(1);
   display: grid;
   grid-template-rows: 100px 730px 250px;
   background: #F7F8FA;
