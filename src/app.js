@@ -51,12 +51,21 @@
   };
 
   var VISION_LABEL = { none: '无明火', smoke: '疑似烟雾', flame: '明火' };
+  var CAMERA_INTERVAL = 800;
+  var CAMERA_STATE_LABEL = {
+    NORMAL: 'none',
+    WARNING: 'smoke',
+    CONFIRM: 'flame',
+    EVAC: 'flame',
+    FAULT: 'flame'
+  };
 
   /* ---------- 运行时 ---------- */
 
   var scene = null;
   var scenes = [];         /* data/scenarios 里的全部场景 */
   var promptMap = {};      /* id -> prompt 对象，来自 data/prompts.json */
+  var cameraImagesByLabel = {}; /* 视觉标签 -> data/perception/demo/ 下的示意照片 */
 
   var state = {
     t: 0,
@@ -167,21 +176,45 @@
 
   function cacheDom() {
     ['app', 'sceneTabs', 'stateBadge', 'clock', 'camLabel', 'camTime',
-     'visionBadge', 'visionInfo', 'instructionText', 'voicePill',
+     'visionBadge', 'visionInfo', 'instructionText', 'voicePill', 'cameraImg',
      'timeline', 'btnPlay', 'btnReset', 'btnExport'].forEach(function (id) {
       el[id] = document.getElementById(id);
     });
   }
 
+  function buildCameraImages(manifest) {
+    var map = {};
+    (manifest || []).forEach(function (item) {
+      if (!item || !item.src) return;
+      var label = item.label || 'none';
+      if (!map[label]) map[label] = [];
+      map[label].push('data/perception/demo/' + item.src);
+    });
+    cameraImagesByLabel = map;
+  }
+
+  /* 主流程的视觉标签来自场景脚本；这里只换示意画面，不做模型推理。
+     同一标签下的照片按演示时间轮换，暂停/重置/跳转都由 state.t 决定。 */
+  function cameraSrcAt(frame, t) {
+    var vision = frame && frame.vision;
+    var label = (vision && vision.available && vision.label) ||
+                CAMERA_STATE_LABEL[state.fsmState] || 'none';
+    var list = cameraImagesByLabel[label] || cameraImagesByLabel.none;
+    if (!list || !list.length) return null;
+    return list[Math.floor(t / CAMERA_INTERVAL) % list.length];
+  }
+
   function boot() {
     Promise.all([
       loadJSON('data/prompts.json'),
-      loadJSON('data/scenarios-v0.1.json')
+      loadJSON('data/scenarios-v0.1.json'),
+      loadJSON('data/perception/demo/manifest.json').catch(function () { return []; })
     ]).then(function (res) {
       var promptList = res[0];
       var sceneDoc = res[1];
 
       promptList.forEach(function (p) { if (p && p.id) promptMap[p.id] = p; });
+      buildCameraImages(res[2]);
 
       /* 契约字段校验：docs/contracts.md §5 说这些字段必填，代码就必须真的盯着。
          缺字段不会崩，只会静默变差（比如 priority 缺失 → 退化成 0 → 谁都能打断它），
@@ -706,6 +739,10 @@
     el.clock.textContent = fmt(state.t);
     el.camLabel.textContent = scene.camera;
     el.camTime.textContent = fmt(state.t);
+    var camSrc = cameraSrcAt(state.frame, state.t);
+    if (el.cameraImg && camSrc && el.cameraImg.getAttribute('src') !== camSrc) {
+      el.cameraImg.src = camSrc;
+    }
 
     /* 底：传感器（配置随场景变，见 resolveSensorMeta） */
     state.sensorMeta.forEach(function (m) {
