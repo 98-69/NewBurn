@@ -100,8 +100,10 @@ tests/fault-probe.html    自动探针：驱动主界面到指定毫秒并抓 DO
 - **阈值有两套口径**：`src/state.js` 用 40℃ / 0.06 / 2ppm（对齐场景数据），
   `src/perception.js` 用 240℃ / 3.0（感知模块自己的默认值）。两套并存是已知冲突，
   登记在 `docs/contracts.md` §7，等感知与模型给权威口径后只改一处。
-- 摄像头画面为占位块。放入实拍截图后，改 `styles.css` 中 `.camera` 的
-  `background-image: url("assets/frame.jpg")` 即可。
+- 摄像头区为占位示意：画面是本项目自绘的 SVG 示意图
+  （`assets/camera-placeholder.svg`），并标注「示意画面 · 非实时摄像头」。
+  它不是真实拍摄画面，也不代表感知模型输出。要换实拍截图，替换
+  `index.html` 中 `img.camera-img` 的 `src` 即可。
 - 场景时间轴目前只有一个「厨房油锅起火」，插播/回放/倍速不在本期范围。
 - 红色只用于 `EVAC`；`CONFIRM` 用深橙，避免和撤离抢注意力。
 
