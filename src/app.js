@@ -824,12 +824,17 @@
     });
   }
 
-  /* 窗口比 1920 窄时整体等比缩小，只是「看得全」；
-     布局仍是 1920 逻辑像素，投影上 scale = 1 完全一致。 */
+  /* 把 1920×1080 的设计稿整体等比缩放到视口：小屏缩小、大屏放大，居中显示。
+     布局始终按 1920 逻辑像素渲染，只有 #app 的 transform 随视口变化；
+     16:9 的投影/大屏会正好铺满；比例不同时等比留边，不裁切不变形。 */
   function fitToWindow() {
-    var s = Math.min(window.innerWidth / 1920, 1);
-    document.body.style.transformOrigin = 'top left';
-    document.body.style.transform = s < 1 ? 'scale(' + s + ')' : 'none';
+    var app = document.getElementById('app');
+    if (!app) return;
+    var vw = window.innerWidth;
+    var vh = window.innerHeight;
+    var s = Math.min(vw / 1920, vh / 1080);
+    if (!isFinite(s) || s <= 0) return;
+    app.style.transform = 'translate(-50%, -50%) scale(' + s + ')';
   }
 
   /* ============================================================
